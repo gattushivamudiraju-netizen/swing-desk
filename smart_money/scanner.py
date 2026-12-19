@@ -136,7 +136,7 @@ def run_scan(settings: Settings, as_of: str | None = None, feat=None, regime=Non
         log.warning("pattern stats failed: %s", exc)
         pstats = None
     sectors = sector_table(feat, d)
-    result = {"pattern_stats": pstats,
+    result = {"pattern_stats": pstats, "feat": feat,
         "as_of": d, "scored": scored, "A": wl_a, "B": wl_b, "C": wl_c, "P": wl_p, "evidence": evidence,
         "regime": reg, "regime_label": regime_label, "nifty_chg_pct": nifty_chg, "sectors": sectors, "illiquid": illiquid,
         "extras": extras, "info": info or {}, "generated_ist": now_ist(),

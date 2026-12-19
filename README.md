@@ -60,3 +60,15 @@ Secrets are never shown on the site or in the code. Never paste them into a chat
 To run a scan now: Actions -> Scanner site -> Run workflow.
 
 The full scanner guide (command line, Termux on Android, scoring rules) is in `SCANNER_GUIDE.md`.
+
+## Charts
+
+Every stock on the site's lists has a candle chart (tap **Chart** on a card, a stock on the
+trade board, or a stock in the Patterns tab). The chart draws what the scanner saw: the
+consolidation box, range top, 50-day and 52-week highs, flag pole and flag, support line,
+higher-high/higher-low trend lines, the 20- and 50-day averages, pattern markers, and the
+trade levels (buy above, no-chase price, stop-loss, target). Pinch or use the buttons to zoom.
+
+Time frames: daily, weekly and monthly come from NSE end-of-day data. 15-minute and 1-hour
+candles come from Upstox, so they start once the `UPSTOX_ACCESS_TOKEN` secret is added.
+Charts use TradingView Lightweight Charts (Apache 2.0, `webapp/static/vendor/`).

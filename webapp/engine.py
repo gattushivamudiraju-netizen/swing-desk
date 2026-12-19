@@ -299,6 +299,15 @@ class Engine:
             snap = build_snapshot(s, res, st)
             prev = (self.snapshot or {}).get("eod_date")
             self._save_snapshot(snap)
+            try:
+                from smart_money.charts import build_all
+                with self.board_lock:
+                    extra = list(self.board.get("items", {}))
+                n = build_all(res["feat"], snap, s.data_dir / "charts", extra)
+                self.note(f"Charts written for {n} stocks")
+            except Exception as exc:  # noqa: BLE001
+                log.exception("charts failed")
+                self.note(f"Charts skipped: {exc}")
             self.note(f"Scan done for {res['as_of']:%d-%b-%Y}: {len(res.get('P', []))} pullback buys, {len(res['C'])} breakouts, "
                       f"{len(res['B'])} near breakout, {len(res['A'])} with institutional disclosures")
             if prev != snap["eod_date"]:

@@ -53,6 +53,8 @@ def main(argv: list[str]) -> int:
         moved = eng.update_board()
         if moved and market_open_now(now):
             eng._send("Trade board update (paper tracking, not orders):\n" + "\n".join(moved[:10]))
+        if eng.has_token() and (market_open_now(now) or evening):
+            intraday_charts(eng)
         # Since rules v2 the alerts are the trade board's moves (pullback buy entered, target, stop),
         # logged by update_board. The old breakout alerts are off: those rules lost money in the backtest.
 
@@ -91,6 +93,20 @@ def run_alerts(eng: Engine) -> None:
         eng.note(f"Breakout alert check failed: {exc}")
 
 
+def intraday_charts(eng: Engine) -> None:
+    """15-minute candles for the shortlist and the trade board (only with the Upstox token)."""
+    from smart_money.charts import build_intraday
+    snap = eng.snapshot or {}
+    syms = [x["symbol"] for x in snap.get("stocks", []) if x.get("lists")]
+    syms += [k for k in eng.board.get("items", {}) if k not in syms]
+    try:
+        n = build_intraday(eng.client(), syms[:80], eng.settings().data_dir / "charts_intraday")
+        eng.note(f"15-minute chart candles updated for {n} stocks")
+    except Exception as exc:  # noqa: BLE001
+        log.exception("intraday charts failed")
+        eng.note(f"15-minute charts skipped: {exc}")
+
+
 def clean_marks(eng: Engine) -> None:
     """Once: forget 'file missing' markers saved by an early run that NSE refused, so those days are tried again."""
     from smart_money.nse import MISSING_MARK
@@ -113,6 +129,14 @@ def write_site(eng: Engine) -> None:
     data = site / "data"
     data.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "webapp" / "static" / "index.html", site / "index.html")
+    shutil.copytree(ROOT / "webapp" / "static" / "vendor", site / "vendor", dirs_exist_ok=True)
+    s_data = eng.settings().data_dir
+    for sub in ("charts", "charts_intraday"):
+        dst = data / sub
+        if dst.exists():
+            shutil.rmtree(dst)
+        if (s_data / sub).exists():
+            shutil.copytree(s_data / sub, dst)
     (site / ".nojekyll").write_text("")
     snap = eng.snapshot
     live = eng.live() if snap else {"now_ist": now_ist().isoformat(timespec="seconds"), "market_open": False,

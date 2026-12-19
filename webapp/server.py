@@ -71,6 +71,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         if path == "/health":
             return self._json({"ok": True})
+        if path == "/vendor/lightweight-charts.js":
+            return self._send(200, (STATIC / "vendor" / "lightweight-charts.js").read_bytes(),
+                              "text/javascript; charset=utf-8", "public, max-age=86400")
         if path.startswith("/api/") or path == "/report":
             if not self._authed():
                 return self._json({"error": "password", "password_required": True}, 401)
@@ -83,6 +86,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"live": ENGINE.live(), "status": ENGINE.status()})
         if path == "/api/backtest":
             return self._json({"backtest": ENGINE.backtest(), "running": ENGINE.backtest_running})
+        if path in ("/api/chart", "/api/chart-intraday"):
+            from urllib.parse import parse_qs
+            sym = (parse_qs(urlparse(self.path).query).get("s") or [""])[0]
+            safe = "".join(ch for ch in sym if ch.isalnum() or ch in "-_&")
+            sub = "charts" if path == "/api/chart" else "charts_intraday"
+            p = ENGINE.settings().data_dir / sub / f"{safe}.json"
+            if not safe or not p.exists():
+                return self._json({"error": "no chart"}, 404)
+            return self._send(200, p.read_bytes(), "application/json; charset=utf-8")
         if path == "/report":
             p = ENGINE.settings().reports_dir / "latest.html"
             if not p.exists():
