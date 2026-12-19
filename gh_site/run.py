@@ -53,7 +53,7 @@ def main(argv: list[str]) -> int:
         moved = eng.update_board()
         if moved and market_open_now(now):
             eng._send("Trade board update (paper tracking, not orders):\n" + "\n".join(moved[:10]))
-        if eng.has_token() and (market_open_now(now) or evening):
+        if market_open_now(now) or evening or mode == "intraday":
             intraday_charts(eng)
         # Since rules v2 the alerts are the trade board's moves (pullback buy entered, target, stop),
         # logged by update_board. The old breakout alerts are off: those rules lost money in the backtest.
@@ -95,12 +95,17 @@ def run_alerts(eng: Engine) -> None:
 
 def intraday_charts(eng: Engine) -> None:
     """15-minute candles for the shortlist and the trade board (only with the Upstox token)."""
-    from smart_money.charts import build_intraday
+    from smart_money.charts import build_intraday, build_intraday_nse
     snap = eng.snapshot or {}
     syms = [x["symbol"] for x in snap.get("stocks", []) if x.get("lists")]
     syms += [k for k in eng.board.get("items", {}) if k not in syms]
+    d = eng.settings().data_dir
     try:
-        n = build_intraday(eng.client(), syms[:80], eng.settings().data_dir / "charts_intraday")
+        n = 0
+        if eng.has_token():
+            n = build_intraday(eng.client(), syms[:80], d / "charts_intraday")
+        if not n:      # no token, or Upstox gave nothing: NSE's minute prices for the latest session
+            n = build_intraday_nse(syms[:80], d / "intraday_nse", d / "charts_intraday")
         eng.note(f"15-minute chart candles updated for {n} stocks")
     except Exception as exc:  # noqa: BLE001
         log.exception("intraday charts failed")

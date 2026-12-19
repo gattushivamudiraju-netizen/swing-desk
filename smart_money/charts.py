@@ -57,47 +57,55 @@ def drawings_for(d: pd.DataFrame) -> list[dict]:
     last = d.iloc[i]
     out: list[dict] = []
 
+    cur = {"k": None}
+
     def line(label, color, p1, p2, style="solid"):
         if p1[0] and p2[0] and p1[0] < p2[0] and p1[1] is not None and p2[1] is not None:
-            out.append({"type": "line", "label": label, "color": color, "style": style,
+            out.append({"type": "line", "label": label, "color": color, "style": style, "pattern": cur["k"],
                         "points": [[p1[0], _r(p1[1])], [p2[0], _r(p2[1])]]})
 
     def box(label, color, i0, i1, top, bot):
         if i0 < i1:
             out.append({"type": "box", "label": label, "color": color, "from": dates[i0], "to": dates[i1],
-                        "top": _r(top), "bottom": _r(bot)})
+                        "top": _r(top), "bottom": _r(bot), "pattern": cur["k"]})
 
     def mark(text, color, pos="belowBar", shape="arrowUp"):
-        out.append({"type": "marker", "date": dates[i], "text": text, "color": color, "position": pos, "shape": shape})
+        out.append({"type": "marker", "date": dates[i], "text": text, "color": color, "position": pos, "shape": shape,
+                    "pattern": cur["k"]})
 
-    if last.get("pat_consolidation_breakout"):
+    def on(key):
+        cur["k"] = key
+        return bool(last.get(f"pat_{key}"))
+
+    if on("consolidation_breakout"):
         top, bot = np.nanmax(h[i - 10:i]), np.nanmin(lo_[i - 10:i])
         box("Consolidation range", C_BOX, i - 10, i - 1, top, bot)
         line("Range top", C_RES, (dates[i - 10], top), (dates[i], top), "dashed")
         mark("Consolidation breakout", C_FLAG)
-    if last.get("pat_tight_base"):
+    if on("tight_base"):
         box("Tight base", C_BOX, i - 9, i, np.nanmax(h[i - 9:i + 1]), np.nanmin(lo_[i - 9:i + 1]))
     res = last.get("resistance")
-    if pd.notna(res) and (last.get("pat_tight_base") or last.get("pat_range_breakout") or last.get("pat_pullback_ema20")):
+    cur["k"] = next((k for k in ("range_breakout", "tight_base", "pullback_ema20") if last.get(f"pat_{k}")), None)
+    if pd.notna(res) and cur["k"]:
         d0 = _argmax_date(dates, h, max(0, i - 50), i)
         line("50-day high", C_RES, (d0, res), (dates[i], res), "dashed")
-    if last.get("pat_range_breakout"):
+    if on("range_breakout"):
         mark("50-day high breakout", C_FLAG)
-    if last.get("pat_high52_breakout") and pd.notna(last.get("high250")):
+    if on("high52_breakout") and pd.notna(last.get("high250")):
         d0 = _argmax_date(dates, h, max(0, i - 250), i)
         line("52-week high", C_RES, (d0, last["high250"]), (dates[i], last["high250"]), "dashed")
         mark("52-week high breakout", C_FLAG)
-    if last.get("pat_bull_flag"):
+    if on("bull_flag"):
         line("Flag pole", C_FLAG, (dates[i - 15], c[i - 15]), (dates[i - 5], c[i - 5]))
         box("Flag", C_BOX, i - 4, i, np.nanmax(h[i - 4:i + 1]), np.nanmin(lo_[i - 4:i + 1]))
-    if last.get("pat_pullback_ema20"):
+    if on("pullback_ema20"):
         mark("Pullback to 20-day avg", C_BOX)
-    if last.get("pat_breakdown"):
+    if on("breakdown"):
         sup = np.nanmin(lo_[i - 20:i])
         d0 = _argmin_date(dates, lo_, i - 20, i)
         line("20-day low (support)", C_SUP, (d0, sup), (dates[i], sup), "dashed")
         mark("Breakdown", C_SUP, "aboveBar", "arrowDown")
-    if last.get("pat_uptrend"):
+    if on("uptrend"):
         a = _argmin_date(dates, lo_, i - 19, i - 9)
         b = _argmin_date(dates, lo_, i - 9, i + 1)
         if a and b:
@@ -111,7 +119,7 @@ def drawings_for(d: pd.DataFrame) -> list[dict]:
                                          ("nr7", "NR7", C_BOX, "aboveBar", "square"),
                                          ("inside_day", "Inside day", C_BOX, "aboveBar", "square"),
                                          ("churn", "Churn", C_SUP, "aboveBar", "arrowDown")):
-        if last.get(f"pat_{key}"):
+        if on(key):
             mark(text, color, pos, shape)
     return out
 
@@ -205,6 +213,68 @@ def build_intraday(client, symbols: list[str], out_dir: Path, minutes: int = 15,
                "candles": [[int(e), _r(r.open), _r(r.high), _r(r.low), _r(r.close), int(r.volume or 0)]
                            for e, r in zip(epoch, df.itertuples())]}
         safe = "".join(ch for ch in sym if ch.isalnum() or ch in "-_&")
+        (out_dir / f"{safe}.json").write_text(json.dumps(obj, separators=(",", ":")), encoding="utf-8")
+        n += 1
+    return n
+
+
+def _bucket15(sec: int) -> int:
+    """Start of the 15-minute bar (bars start at 9:15) for an IST clock time in epoch seconds."""
+    sod = sec % 86400
+    return sec - ((sod - 33300) % 900)
+
+
+def build_intraday_nse(symbols: list[str], store_dir: Path, out_dir: Path, keep_days: int = 10) -> int:
+    """15-minute candles built from NSE's minute-by-minute prices for the latest session.
+    NSE gives prices only (no volume) and only for the latest session, so each day is saved
+    and the chart shows up to `keep_days` sessions collected so far."""
+    import tempfile
+    import urllib.parse
+    from .nse import NSEClient
+    store_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    c = NSEClient(Path(tempfile.gettempdir()) / "nse_intraday", delay=1.0, timeout=15)
+    n = 0
+    for sym in symbols:
+        if c.unreachable:
+            break
+        js = c.get_json("/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolChartData&symbol="
+                        + urllib.parse.quote(sym + "EQN", safe="") + "&days=1D")
+        pts = (js or {}).get("grapthData") if isinstance(js, dict) else None
+        if not pts:
+            continue
+        bars: dict[int, list] = {}
+        for p in pts:
+            try:
+                ts, px, phase = int(p[0]) // 1000, float(p[1]), str(p[2])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if phase != "NM":                      # normal market only, not the pre-open
+                continue
+            sod = ts % 86400
+            if sod < 33300 or sod > 55800:         # 9:15 to 15:30
+                continue
+            k = _bucket15(ts)
+            b = bars.get(k)
+            if b is None:
+                bars[k] = [k, px, px, px, px, 0]
+            else:
+                b[2], b[3], b[4] = max(b[2], px), min(b[3], px), px
+        if not bars:
+            continue
+        day = pd.Timestamp(min(bars), unit="s").date()
+        safe = "".join(ch for ch in sym if ch.isalnum() or ch in "-_&")
+        sd = store_dir / safe
+        sd.mkdir(exist_ok=True)
+        (sd / f"{day}.json").write_text(json.dumps(sorted(bars.values())), encoding="utf-8")
+        days = sorted(sd.glob("*.json"))
+        for old in days[:-keep_days]:
+            old.unlink()
+        candles = []
+        for f in sorted(sd.glob("*.json")):
+            candles += [[int(x[0]), _r(x[1]), _r(x[2]), _r(x[3]), _r(x[4]), 0] for x in json.loads(f.read_text())]
+        obj = {"symbol": sym, "minutes": 15, "source": "NSE minute prices (no volume)", "sessions": len(days[-keep_days:]),
+               "candles": candles}
         (out_dir / f"{safe}.json").write_text(json.dumps(obj, separators=(",", ":")), encoding="utf-8")
         n += 1
     return n
