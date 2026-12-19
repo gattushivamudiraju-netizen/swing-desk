@@ -649,10 +649,10 @@ class Engine:
                 mm = int(np.clip(minutes_since_open(tt), 1, 375))
                 prv = t["vtt"] / (x["avg_volume"] * max(float(curve[mm]), 0.02))
             rows[x["symbol"]] = _row(t, tt, prv, SOURCE, [])
-        err = None if rows else ("Yahoo refused this server, so prices are the last end-of-day close. "
-               "Add the Upstox token for live prices")
+        src = ("Yahoo quotes (may be delayed a few minutes)" if rows else
+               "last end-of-day close: Yahoo refused this server, live prices start once the Upstox token is added")
         self.quote_cache = {"at": time.time(), "rows": rows or self.quote_cache["rows"], "nifty": nifty or self.quote_cache["nifty"],
-                            "error": err, "source": "Yahoo quotes (may be delayed a few minutes)", "ticks": ticks,
+                            "error": None, "source": src, "ticks": ticks,
                             "tick_source": "Yahoo (may be delayed)"}
 
     def _upstox_quotes(self, now: datetime) -> None:
