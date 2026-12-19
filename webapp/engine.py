@@ -722,6 +722,11 @@ class Engine:
                                     "source": "Upstox REST quotes", "ticks": ticks, "tick_source": "Upstox REST quote"}
             except Exception as exc:  # noqa: BLE001
                 self.quote_cache = {**qc, "at": time.time(), "error": str(exc)[:160], "source": "Upstox REST quotes"}
+        if not self.quote_cache.get("rows") or self.quote_cache.get("error"):
+            # backup: Yahoo Finance when Upstox fails (token expired, Upstox down)
+            err = self.quote_cache.get("error") or "no prices"
+            self._yahoo_quotes(now)
+            self.quote_cache["source"] = "Yahoo Finance as backup (Upstox: " + str(err)[:80] + ")"
 
     def status(self) -> dict:
         s = self.settings()

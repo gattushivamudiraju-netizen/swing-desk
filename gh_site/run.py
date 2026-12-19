@@ -95,18 +95,24 @@ def run_alerts(eng: Engine) -> None:
 
 def intraday_charts(eng: Engine) -> None:
     """15-minute candles for the shortlist and the trade board (only with the Upstox token)."""
-    from smart_money.charts import build_intraday, build_intraday_nse
+    from smart_money.charts import build_intraday, build_intraday_nse, build_intraday_yahoo
     snap = eng.snapshot or {}
     syms = [x["symbol"] for x in snap.get("stocks", []) if x.get("lists")]
     syms += [k for k in eng.board.get("items", {}) if k not in syms]
+    syms = syms[:80]
     d = eng.settings().data_dir
     try:
-        n = 0
-        if eng.has_token():
-            n = build_intraday(eng.client(), syms[:80], d / "charts_intraday")
-        if not n:      # no token, or Upstox gave nothing: NSE's minute prices for the latest session
-            n = build_intraday_nse(syms[:80], d / "intraday_nse", d / "charts_intraday")
-        eng.note(f"15-minute chart candles updated for {n} stocks")
+        n, src = 0, ""
+        if eng.price_mode() == "upstox":
+            try:
+                n, src = build_intraday(eng.client(), syms, d / "charts_intraday"), "Upstox"
+            except Exception as exc:  # noqa: BLE001
+                eng.note(f"Upstox 15-minute candles failed, trying the backups: {exc}")
+        if not n:      # backup 1: Yahoo Finance
+            n, src = build_intraday_yahoo(syms, d / "charts_intraday"), "Yahoo"
+        if not n:      # backup 2: NSE's minute prices for the latest session (no volume)
+            n, src = build_intraday_nse(syms, d / "intraday_nse", d / "charts_intraday"), "NSE"
+        eng.note(f"15-minute chart candles updated for {n} stocks from {src}")
     except Exception as exc:  # noqa: BLE001
         log.exception("intraday charts failed")
         eng.note(f"15-minute charts skipped: {exc}")

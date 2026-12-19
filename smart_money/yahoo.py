@@ -104,6 +104,18 @@ class YahooClient:
                 "atp": None, "vtt": vol, "day_open": None,
                 "day_high": _f(m.get("regularMarketDayHigh")), "day_low": _f(m.get("regularMarketDayLow"))}
 
+    def intraday(self, symbol: str, minutes: int = 15, days: int = 5) -> pd.DataFrame:
+        """Intraday candles (IST clock times). Yahoo keeps 15-minute bars for about 60 days."""
+        d = self._get(symbol, {"range": f"{days}d", "interval": f"{minutes}m"})
+        if not d or not d.get("timestamp"):
+            return pd.DataFrame()
+        q = ((d.get("indicators") or {}).get("quote") or [{}])[0]
+        df = pd.DataFrame({"ts": pd.to_datetime(d["timestamp"], unit="s", utc=True), "open": q.get("open"),
+                           "high": q.get("high"), "low": q.get("low"), "close": q.get("close"),
+                           "volume": q.get("volume")}).dropna(subset=["close"])
+        df["ts"] = df["ts"].dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
+        return df.reset_index(drop=True)
+
     def daily(self, symbol: str, years: int = 2) -> pd.DataFrame:
         d = self._get(symbol, {"range": f"{years}y", "interval": "1d"})
         if not d or not d.get("timestamp"):

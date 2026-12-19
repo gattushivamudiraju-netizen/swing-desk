@@ -218,6 +218,37 @@ def build_intraday(client, symbols: list[str], out_dir: Path, minutes: int = 15,
     return n
 
 
+def _write_intraday(sym: str, df: pd.DataFrame, out_dir: Path, minutes: int, source: str) -> None:
+    ts = pd.to_datetime(df["ts"])
+    if ts.dt.tz is not None:
+        ts = ts.dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
+    df = df.assign(ts=ts).drop_duplicates("ts").sort_values("ts")
+    epoch = ((df["ts"] - pd.Timestamp("1970-01-01")) // pd.Timedelta(seconds=1)).astype(int)
+    obj = {"symbol": sym, "minutes": minutes, "source": source,
+           "candles": [[int(e), _r(r.open), _r(r.high), _r(r.low), _r(r.close), int(r.volume or 0) if pd.notna(r.volume) else 0]
+                       for e, r in zip(epoch, df.itertuples())]}
+    safe = "".join(ch for ch in sym if ch.isalnum() or ch in "-_&")
+    (out_dir / f"{safe}.json").write_text(json.dumps(obj, separators=(",", ":")), encoding="utf-8")
+
+
+def build_intraday_yahoo(symbols: list[str], out_dir: Path, minutes: int = 15, days: int = 5) -> int:
+    """Backup source: 15-minute candles from Yahoo Finance. Stops at once if Yahoo refuses this server."""
+    import time as _t
+    from .yahoo import YahooClient
+    out_dir.mkdir(parents=True, exist_ok=True)
+    y = YahooClient()
+    n = 0
+    for i, sym in enumerate(symbols):
+        df = y.intraday(sym, minutes, days)
+        if _t.time() < y.blocked_until or (i == 0 and df.empty):
+            break                       # rate-limited: leave the rest to the next source
+        if df.empty:
+            continue
+        _write_intraday(sym, df, out_dir, minutes, "Yahoo Finance (may be delayed)")
+        n += 1
+    return n
+
+
 def _bucket15(sec: int) -> int:
     """Start of the 15-minute bar (bars start at 9:15) for an IST clock time in epoch seconds."""
     sod = sec % 86400
