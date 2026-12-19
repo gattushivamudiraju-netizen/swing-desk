@@ -809,6 +809,8 @@ def build_snapshot(s, res: dict, fetch_status: dict) -> dict:
             "fetch": {k: fetch_status.get(k) for k in ("fetched_at_ist", "bhavcopy_days", "fo_days", "nse_reachable",
                                                        "nifty500", "bulk_today", "block_today", "asm_gsm")},
         },
+        "pattern_stats": res.get("pattern_stats"),
+        "pattern_today": _pattern_today(sc),
         "plan_min": float(s["scan"]["plan_min_score"]),
         "capital": float(s["general"]["capital"]),
         "risk_pct": float(s["general"]["risk_per_trade_pct"]),
@@ -820,6 +822,29 @@ def build_snapshot(s, res: dict, fetch_status: dict) -> dict:
                    "flags": list(r["red_flags"])[:3]} for _, r in avoid.head(15).iterrows()],
         "disclaimer": DISCLAIMER,
     })
+
+
+def _pattern_today(sc: pd.DataFrame) -> dict:
+    """Every liquid stock showing each pattern on the scan day (40 per pattern at most)."""
+    from smart_money.patterns import ORDER
+    out = {}
+    ok = sc[~sc["excluded"]] if "excluded" in sc else sc
+    for k in ORDER:
+        c = f"pat_{k}"
+        if c not in ok:
+            continue
+        rows = ok[ok[c].fillna(False).astype(bool)].sort_values("score", ascending=False).head(40)
+        out[k] = [{"symbol": r["symbol"], "close": clean(r.get("close")), "chg_pct": clean(r.get("chg_pct")),
+                   "score": clean(r.get("score")), "rvol": clean(r.get("rvol"))} for _, r in rows.iterrows()]
+    return out
+
+
+def _patterns(r) -> list[dict]:
+    try:
+        from smart_money.patterns import names_for_row
+        return names_for_row(r)
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def pullback_rules_name() -> str:
@@ -899,6 +924,7 @@ def stock_json(r: pd.Series, res: dict, live_item: dict | None, lists: list[str]
         "levels": {"trigger": r.get("trigger"), "stop": r.get("stop"), "t1": r.get("t1"), "t2": r.get("t2")},
         "confirmed": confirmed, "inferred": strong, "unavailable": missing,
         "flags": list(r.get("red_flags") or []), "points": pts,
+        "patterns": _patterns(r),
     }
 
 

@@ -43,6 +43,8 @@ h3{margin:18px 0 10px;font-size:17px}
 .tag{font-size:12px;padding:2px 9px;border-radius:999px;background:#1c2740;color:#b9c5dd;white-space:nowrap}
 .tag.go{background:#22c55e26;color:#5fe08e;font-weight:600}.tag.tr{background:#1a8cff26;color:#7dbbff;font-weight:600}
 .tag.no{background:#f5a52422;color:#f8c062;font-weight:600}.tag.bad{background:#f0525226;color:#ff8a8a;font-weight:600}
+.tag.pat{background:transparent;border:1px solid #33415e;color:#d6def0}.tag.pat.bull{border-color:#22c55e66}.tag.pat.bear{border-color:#f0525266}
+.pgroup{margin:0 0 14px;padding:12px 14px;border:1px solid #22304d;border-radius:12px;background:#111a2e}.pgroup h3{margin:0 0 4px}.pgroup p{margin:4px 0;color:#9fb0cf;font-size:14px}.psyms{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.psyms span{font-size:13px;padding:3px 8px;border-radius:8px;background:#1c2740}
 .ring{position:relative;width:62px;height:62px;flex:none}
 .ring svg{transform:rotate(-90deg)}
 .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;line-height:1}
@@ -307,7 +309,7 @@ function bcard(it){
   if(it.status==='WATCHING'){const d=px?(it.trigger/px-1)*100:null;right=px?`₹${num(px)}`:'';mid=`${d!=null?(d<=0?'above the trigger':esc(d.toFixed(1))+'% below entry trigger'):'waiting for a price'}${it.rules==='v2'?' · pullback setup from '+esc(dmy(it.eod_date||it.added))+', valid for the next session'+(it.too_high?' · opened above the no-chase price, skipped':''):' · score '+num(it.score,0)+(it.plan_ok?'':' · watch-only levels')}`;}
   else if(!closed){const r=px&&it.risk?(px-it.entry)/it.risk:null;right=`₹${num(px)} <span class="${pc(px-it.entry)}">${esc(pct((px/it.entry-1)*100,2))}</span>`;mid=`Entered ₹${num(it.entry)} ${esc(dmy(it.entry_time))} ${esc(hm(it.entry_time).slice(0,5))} · ${r!=null?esc((r>0?'+':'')+r.toFixed(2))+'R now':''}${it.late?' · entered late (extended)':''}`;}
   else{right=`<span class="${pc(it.r)}">${esc((it.r>0?'+':'')+num(it.r,2))}R</span>`;mid=`${esc(it.rules==='v2'&&it.status==='T2'?'Target hit':WHY[it.status]||it.status)} · ₹${num(it.entry)} → ₹${num(it.exit)} (${esc(pct(it.ret_pct,2))}) · ${esc(dmy(it.exit_time))}`;}
-  return `<div class="bc"><div class="r1"><b class="s">${esc(it.symbol)}</b><span>${right}</span></div><div class="lv">${mid}</div><div class="lv">${it.rules==='v2'?`Trigger ₹${num(it.trigger)} · Stop ₹${num(it.stop)} · Target ₹${num(it.t1)}${it.status==='WATCHING'&&it.chase_max?' · no chase above ₹'+num(it.chase_max):''}`:`Entry ₹${num(it.trigger)} · Stop ₹${num(it.stop)} · T1 ₹${num(it.t1)} · T2 ₹${num(it.t2)}`}</div></div>`;
+  return `<div class="bc"><div class="r1"><b class="s">${esc(it.symbol)}</b><span>${right}</span></div><div class="lv">${mid}</div>${it.patterns?.length?`<div class="lv">Pattern: ${esc(it.patterns.join(', '))}</div>`:''}<div class="lv">${it.rules==='v2'?`Trigger ₹${num(it.trigger)} · Stop ₹${num(it.stop)} · Target ₹${num(it.t1)}${it.status==='WATCHING'&&it.chase_max?' · no chase above ₹'+num(it.chase_max):''}`:`Entry ₹${num(it.trigger)} · Stop ₹${num(it.stop)} · T1 ₹${num(it.t1)} · T2 ₹${num(it.t2)}`}</div></div>`;
 }
 function boardView(){
   const B=live?.board||{items:[],closed:[],summary:{}},S=B.summary||{},items=B.items||[],cl=B.closed||[];
@@ -357,15 +359,15 @@ function btView(){
 }
 
 /* ---------------- views ---------------- */
-const VIEWS=[['K','Trade board'],['P','Pullback buys'],['C','Breakouts (old)'],['B','Near trigger'],['A','Institutional'],['T','Top scores'],['S','Simulator'],['X','Backtest'],['L','Alerts'],['M','Market']];
-const INTRO={P:'Strong stocks that dipped to their 20-day average in a RISK-ON market. Buy only if the price goes above the trigger in the next session, and not above the no-chase price. These are the rules the trade board follows.',
+const VIEWS=[['K','Trade board'],['P','Pullback buys'],['Q','Patterns'],['C','Breakouts (old)'],['B','Near trigger'],['A','Institutional'],['T','Top scores'],['S','Simulator'],['X','Backtest'],['L','Alerts'],['M','Market']];
+const INTRO={Q:'Chart patterns found in the last end-of-day scan, with how each one did in the past on this site\'s data. A pattern name describes the chart; it is not a buy signal on its own.',P:'Strong stocks that dipped to their 20-day average in a RISK-ON market. Buy only if the price goes above the trigger in the next session, and not above the no-chase price. These are the rules the trade board follows.',
 C:'Old breakout rules: closed above the 50-day high on 1.5x+ volume. Kept for reference only, because these rules lost money in the backtest (see the Backtest tab).',
 B:'Score 55+ and within 8% under resistance, sorted by how close the price is to the breakout trigger.',
 A:'Confirmed exchange disclosures: bulk/block deals by fund, insurer or FPI names, promoter buying, holding increases.',
 T:'Highest Smart Money Scores from the last end-of-day scan, traps and distribution left out.',
 K:'Each evening\'s pullback buys move on their own: Watching for one session until the price crosses the trigger, then Entered, then Target hit or Stop-loss hit. Paper tracking of the scanner\'s signals, never real orders.',X:'',S:'',L:'Trade board alerts during market hours, newest first: pullback buys entered, targets and stop-losses.',M:''};
 function tabs(){
-  const bs=live?.board?.summary||{};const c=snap?.counts||{},n={K:(bs.entered||0)+(bs.target_open||0)||'',P:c.P,C:c.C,B:c.B,A:c.A,T:snap?snap.stocks.filter(s=>s.top).length:'',S:sim.pos.length||'',L:status?.alerts?.length||''};
+  const bs=live?.board?.summary||{};const c=snap?.counts||{},n={K:(bs.entered||0)+(bs.target_open||0)||'',P:c.P,Q:snap?.pattern_today?Object.values(snap.pattern_today).filter(a=>a.length).length:'',C:c.C,B:c.B,A:c.A,T:snap?snap.stocks.filter(s=>s.top).length:'',S:sim.pos.length||'',L:status?.alerts?.length||''};
   $('tabs').innerHTML=VIEWS.map(([k,l])=>`<button data-v="${k}" aria-pressed="${view===k}">${l}${n[k]!==undefined&&n[k]!==''?`<span>${esc(n[k])}</span>`:''}</button>`).join('');
 }
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;store.set('smview',view);render(true);});
@@ -383,6 +385,10 @@ function header(){
 <div class="kpi"><span>Simulator equity</span><b>${rs(k.eq)}</b><small class="${pc(k.ret)}">${pct(k.ret,2)}</small></div>
 <div class="kpi"><span>Scanned</span><b>${esc(snap?.scored_count??'–')}</b><small>liquid stocks</small></div>`;
 }
+const PSTAT=k=>snap?.pattern_stats?.[k];
+function patLine(k){const s=PSTAT(k),b=snap?.pattern_stats?._baseline;if(!s||!s.count)return 'Not seen in the history yet.';
+  const fr=snap?.pattern_stats?._from;return `Since ${fr?esc(dmy(fr))+' '+esc(fr.slice(0,4)):'the start of the data'}: seen ${esc(s.count)} times. Bought the next morning and sold ${esc(snap.pattern_stats._hold_days||10)} sessions later, it averaged ${esc(pct(s.avg_pct,1))} and was up ${esc(num(s.up_pct,0))}% of the time (any stock: ${esc(pct(b?.avg_pct,1))}, up ${esc(num(b?.up_pct,0))}%).`;}
+function patTags(s){return (s.patterns||[]).map(p=>`<span class="tag pat ${esc(p.kind)}" title="${esc(p.why)}">${esc(p.name)}</span>`).join('');}
 function niftyChg(n){const c=n.chg_pct;let pts='';if(c!=null&&n.ltp){const p=n.ltp-n.ltp/(1+c/100);pts=(p>=0?'+':'')+num(p,1)+' ';}
   const when=String(n.source||'').startsWith('end-of-day')?'close '+dmy(String(n.source).slice(-10)):(n.time?hm(n.time).slice(0,5)+' '+esc(n.source||''):esc(n.source||''));
   return `${esc(pts)}(${esc(pct(c,2))})${when?' · '+when:''}`;}
@@ -416,7 +422,7 @@ function card(s){
 <div><span>Quantity</span><b>${esc(s.plan.qty??'–')} shares</b></div><div><span>Reward:risk</span><b>1:${esc(num(s.plan.rr,1))}</b></div></div>
 <p>End-of-day levels from ${esc(dmy(snap.eod_date))}. You decide and place any real order yourself.</p></div>`:`<p class="flag" style="color:var(--mute)">Trade plan withheld: ${esc(s.why_no_plan)}.</p>`;
   return `<article class="card"><div class="head"><div><div class="sym">${esc(s.symbol)}</div><div class="co">${esc([s.company,s.industry].filter(Boolean).join(' · '))}</div>
-<div class="meta">${vtag(s.verdict)}${t&&d!=null&&d<=0?'<span class="tag go">Above trigger</span>':''}${(q?.alerts||[]).map(a=>`<span class="tag tr">${esc(a)}</span>`).join('')}</div></div>${ring(s.score)}</div>
+<div class="meta">${vtag(s.verdict)}${patTags(s)}${t&&d!=null&&d<=0?'<span class="tag go">Above trigger</span>':''}${(q?.alerts||[]).map(a=>`<span class="tag tr">${esc(a)}</span>`).join('')}</div></div>${ring(s.score)}</div>
 <div class="px"><strong>₹${num(price)}</strong><span class="chip ${chg>=0?'up':'dn'}">${esc(pct(chg,2))}</span><em>${esc(lab)}</em></div>
 <div class="stats">
 <div class="st"><span>Trigger ${t?'₹'+num(t):''}</span><b>${t&&d!=null?(d<=0?'Above':esc(d.toFixed(1))+'% away'):'–'}</b><div class="meter"><i style="width:${near}%;background:${d!=null&&d<=1.5?'var(--green)':'var(--blue)'}"></i></div></div>
@@ -430,7 +436,8 @@ ${plan}${s.flags?.length?`<p class="flag">Watch out: ${esc(s.flags.slice(0,3).jo
 const openDetails=new Set();
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.d){d.open?openDetails.add(d.dataset.d):openDetails.delete(d.dataset.d);}},true);
 function detail(s){
-  let h=`<div class="sec"><h4>Confirmed (exchange disclosures)</h4>${s.confirmed?.length?`<ul>${s.confirmed.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<span class="na">None in the window'+(snap.data?.bulk_block_deals?'':' (bulk/block deal data unavailable)')+'</span>'}</div>`;
+  let h=s.patterns?.length?`<div class="sec"><h4>Chart patterns (end-of-day)</h4><ul>${s.patterns.map(p=>`<li><b>${esc(p.name)}:</b> ${esc(p.why)} ${patLine(p.key)}</li>`).join('')}</ul></div>`:'';
+  h+=`<div class="sec"><h4>Confirmed (exchange disclosures)</h4>${s.confirmed?.length?`<ul>${s.confirmed.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<span class="na">None in the window'+(snap.data?.bulk_block_deals?'':' (bulk/block deal data unavailable)')+'</span>'}</div>`;
   h+=`<div class="sec"><h4>Inferred from price, volume and delivery</h4>${s.inferred?.length?esc(s.inferred.join(', ')):'<span class="na">No strong signals</span>'}</div>`;
   if(s.unavailable?.length)h+=`<div class="sec"><h4>Data unavailable (scored 0)</h4><span class="na">${esc(s.unavailable.join(', '))}</span></div>`;
   h+=`<div class="sec"><h4>Technicals (end-of-day)</h4>20 EMA ${num(s.ema20)} · 50 EMA ${num(s.ema50)} · 200 DMA ${num(s.sma200)} · ${esc(pct(s.ext_sma20_pct))} vs 20 DMA · vs sector ${esc(pct(s.rs_sector20))} · F&amp;O ${esc(s.fo_signal||'not F&O or OI unavailable')} · Support ${num(s.support)} · Resistance ${num(s.resistance)}</div>`;
@@ -455,6 +462,17 @@ function market(){
   if(status?.notes?.length)h+=`<h3>Recent activity</h3><ul class="log">${status.notes.slice().reverse().map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`;
   return h;
 }
+function patternsView(){
+  if(!snap)return '';const pt=snap.pattern_today||{},ps=snap.pattern_stats||{};
+  if(!Object.keys(pt).length)return `<div class="note"><p>Pattern names start with the next evening scan.</p></div>`;
+  const order=Object.keys(ps).filter(k=>!k.startsWith('_')).concat(Object.keys(pt)).filter((k,i,a)=>a.indexOf(k)===i);
+  let h='';
+  for(const k of order){const list=pt[k]||[],st=ps[k]||{};const s0=snap.stocks.find(x=>(x.patterns||[]).some(p=>p.key===k));const p0=s0?.patterns?.find(p=>p.key===k);
+    const name=st.name||p0?.name||k,why=st.why||p0?.why||'';
+    h+=`<section class="pgroup"><h3>${esc(name)} <span class="na">· ${esc(list.length)} today</span></h3>${why?`<p>${esc(why)}</p>`:''}<p>${patLine(k)}</p>${list.length?`<div class="psyms">${list.map(x=>`<span><b>${esc(x.symbol)}</b> ₹${num(x.close)} <i class="${pc(x.chg_pct)}">${esc(pct(x.chg_pct,1))}</i></span>`).join('')}</div>`:''}</section>`;}
+  h+=`<p class="intro">Past results use end-of-day prices and 0.25% costs, and don't promise future results. Today's list shows up to 40 stocks per pattern, highest score first.</p>`;
+  return h;
+}
 function alertsView(){
   const a=status?.alerts||[];
   if(!a.length)return `<div class="note"><p>No alerts yet. During market hours (9:15 AM – 3:30 PM) you get an alert when a pullback buy crosses its trigger, hits its target or hits its stop-loss.${status?.telegram?' Alerts also go to your Telegram.':''}${demo?' The preview has no alerts.':''}</p></div>`;
@@ -470,6 +488,7 @@ function render(force){
   else if(view==='X')h=btView();
   else if(view==='M')h=market();
   else if(view==='L')h=alertsView();
+  else if(view==='Q')h=patternsView();
   else if(view==='S')h=simView();
   else if(snap){
     let rows=view==='T'?snap.stocks.filter(s=>s.top).sort((a,b)=>(b.score||0)-(a.score||0)):snap.stocks.filter(s=>s.lists.includes(view));

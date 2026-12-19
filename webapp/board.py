@@ -70,7 +70,7 @@ def sync(board: dict, snap: dict, today: date) -> dict:
         base = it or {"symbol": sym, "status": "WATCHING", "added": str(today)}
         base.update({**lv, "score": s.get("score"), "verdict": s.get("verdict"), "lists": s.get("lists"),
                      "plan_ok": bool(s.get("plan")), "atr": s.get("atr"), "eod_date": snap.get("eod_date"),
-                     "company": s.get("company")})
+                     "company": s.get("company"), "patterns": [x["name"] for x in (s.get("patterns") or [])]})
         items[sym] = base
     return board
 
