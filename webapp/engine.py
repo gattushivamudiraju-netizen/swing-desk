@@ -619,8 +619,13 @@ class Engine:
         if nifty.get("ltp"):
             ltt = nifty.get("ltt")
             nt = _ist_from_ms(ltt) if ltt else None
-            nf = {"ltp": clean(nifty.get("ltp")), "chg_pct": clean(_chg(nifty)),
-                  "time": nt.isoformat(timespec="seconds") if nt else None}
+            nf = {"ltp": clean(nifty.get("ltp")), "chg_pct": clean(nifty.get("chg_pct") if nifty.get("chg_pct") is not None else _chg(nifty)),
+                  "time": nt.isoformat(timespec="seconds") if nt else nifty.get("time"),
+                  "source": nifty.get("source") or ("Upstox" if self.price_mode() == "upstox" else "Yahoo")}
+        elif self.snapshot and (self.snapshot.get("regime_detail") or {}).get("nifty"):
+            rd = self.snapshot["regime_detail"]
+            nf = {"ltp": clean(rd.get("nifty")), "chg_pct": clean(rd.get("nifty_chg_pct")), "time": None,
+                  "source": "end-of-day close " + str(self.snapshot.get("eod_date"))}
         from webapp import board as B
         with self.board_lock:
             board = {"items": list(self.board.get("items", {}).values()), "closed": self.board.get("closed", [])[:60],
@@ -655,7 +660,7 @@ class Engine:
         listed = [x for x in stocks if x.get("lists")] + [x for x in stocks if not x.get("lists")]
         pick = listed[:int(os.environ.get("YAHOO_MAX_SYMBOLS", "40"))]
         y, curve, rows, ticks = YahooClient(), default_volume_curve(), {}, {}
-        nifty = y.tick(NIFTY) or {}
+        nifty = y.tick(NIFTY) or nse_nifty() or {}
         for x in pick:
             t = y.tick(x["symbol"])
             if not t:
@@ -702,6 +707,8 @@ class Engine:
                         prv = t["vtt"] / (avg[sym] * max(float(curve[mm]), 0.02))
                     rows[sym] = _row(t, tt, prv, "Upstox REST quote", [])
                     ticks[sym] = t
+                if not nifty.get("ltp"):
+                    nifty = nse_nifty() or {}
                 self.quote_cache = {"at": time.time(), "rows": rows, "nifty": nifty, "error": None,
                                     "source": "Upstox REST quotes", "ticks": ticks, "tick_source": "Upstox REST quote"}
             except Exception as exc:  # noqa: BLE001
@@ -787,6 +794,7 @@ def build_snapshot(s, res: dict, fetch_status: dict) -> dict:
         "generated_ist": res["generated_ist"].isoformat(timespec="seconds"),
         "regime": res["regime_label"],
         "regime_detail": {"nifty": reg.get("nifty"), "nifty_sma50": reg.get("nifty_sma50"),
+                          "nifty_chg_pct": res.get("nifty_chg_pct"),
                           "breadth_pct": reg.get("breadth_pct")} if reg is not None else None,
         "universe": (res.get("info") or {}).get("universe"),
         "scored_count": int(len(sc)),
@@ -910,6 +918,38 @@ def backtest_json(res: dict) -> dict:
                   "deals_history_days": res.get("deals_history_days"), "curve": curve, "trades": trades,
                   "rules": res.get("rules"), "designed_until": res.get("designed_until"), "split": res.get("split"),
                   "old": res.get("old"), "made_ist": now_ist().isoformat(timespec="seconds")})
+
+
+_NSE_NIFTY = {"fail_until": 0.0}
+
+
+def nse_nifty() -> dict | None:
+    """Nifty 50 from NSE's own index page (works when NSE lets this network in). Never raises."""
+    if time.time() < _NSE_NIFTY["fail_until"]:
+        return None
+    try:
+        import tempfile
+        from smart_money.nse import NSEClient
+        c = NSEClient(Path(tempfile.gettempdir()) / "nse_live")
+        c.timeout = 10
+        js = c.get_json("/api/allIndices")
+        if not isinstance(js, dict):
+            return None
+        for row in js.get("data") or []:
+            if str(row.get("index", "")).upper() == "NIFTY 50" and row.get("last"):
+                ts = js.get("timestamp")
+                t = None
+                try:
+                    t = datetime.strptime(ts, "%d-%b-%Y %H:%M:%S").isoformat(timespec="seconds") if ts else None
+                except ValueError:
+                    t = None
+                return {"ltp": float(row["last"]), "cp": float(row.get("previousClose") or 0) or None,
+                        "chg_pct": float(row["percentChange"]) if row.get("percentChange") is not None else None,
+                        "time": t, "source": "NSE"}
+    except Exception as exc:  # noqa: BLE001
+        log.warning("NSE Nifty quote failed: %s", exc)
+    _NSE_NIFTY["fail_until"] = time.time() + 900     # don't keep knocking for 15 minutes
+    return None
 
 
 def liquid_universe_from_upstox(c, n: int = 500) -> list[str]:

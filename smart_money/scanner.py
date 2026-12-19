@@ -104,6 +104,10 @@ def run_scan(settings: Settings, as_of: str | None = None, feat=None, regime=Non
         scored["verdict"].isin(["STRONG ACCUMULATION", "EARLY ACCUMULATION"])
     reg = regime.loc[d] if d in regime.index else None
     regime_label = reg["regime"] if reg is not None else "UNKNOWN"
+    try:
+        nifty_chg = float((regime["nifty"].pct_change() * 100).get(d))
+    except (KeyError, TypeError, ValueError):
+        nifty_chg = None
 
     ok = ~scored["excluded"] & ~scored["verdict"].isin(["OPERATOR TRAP", "DISTRIBUTION"])
     not_ext = ~(scored["ext_above_sma20_pct"] > float(scfg["extended_above_sma20_pct"]))
@@ -127,7 +131,7 @@ def run_scan(settings: Settings, as_of: str | None = None, feat=None, regime=Non
     sectors = sector_table(feat, d)
     result = {
         "as_of": d, "scored": scored, "A": wl_a, "B": wl_b, "C": wl_c, "P": wl_p, "evidence": evidence,
-        "regime": reg, "regime_label": regime_label, "sectors": sectors, "illiquid": illiquid,
+        "regime": reg, "regime_label": regime_label, "nifty_chg_pct": nifty_chg, "sectors": sectors, "illiquid": illiquid,
         "extras": extras, "info": info or {}, "generated_ist": now_ist(),
         "seconds": (pd.Timestamp.now() - t0).total_seconds(),
     }

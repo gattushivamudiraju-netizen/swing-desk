@@ -378,11 +378,14 @@ function header(){
     `Prices: ${open?'market open':'market closed, last trade'} · ${esc(L.source||'')}${t?' · updated '+t+' IST':''}${staticMode?' · refreshes about every 15 min in market hours':''}<br>Scores: end-of-day ${snap?esc(dmy(snap.eod_date)):'–'} · ${snap?esc(snap.price_source):''}`;
   $('banner').innerHTML=demo?`<div class="banner"><b>Preview with sample data.</b> These are made-up stocks and simulated prices, so you can try the cards and the money simulator. Real prices need the scanner running on your phone in Termux, which opens this same page at 127.0.0.1:7860 with Yahoo prices (Upstox later).</div>`:'';
   const k=simStats(),n=L.nifty;
-  $('kpis').innerHTML=`<div class="kpi"><span>Nifty 50</span><b>${n?num(n.ltp):'–'}</b><small class="${pc(n?.chg_pct)}">${n?pct(n.chg_pct,2):'no price yet'}</small></div>
+  $('kpis').innerHTML=`<div class="kpi"><span>Nifty 50${n?.source&&String(n.source).startsWith('end-of-day')?' (close)':open?' (live)':''}</span><b>${n?num(n.ltp):'–'}</b><small class="${pc(n?.chg_pct)}">${n?niftyChg(n):'no price yet'}</small></div>
 <div class="kpi"><span>Market regime</span><b>${esc(reg)}</b><small>${demo?'sample':open?'adjusted live':'end-of-day'}</small></div>
 <div class="kpi"><span>Simulator equity</span><b>${rs(k.eq)}</b><small class="${pc(k.ret)}">${pct(k.ret,2)}</small></div>
 <div class="kpi"><span>Scanned</span><b>${esc(snap?.scored_count??'–')}</b><small>liquid stocks</small></div>`;
 }
+function niftyChg(n){const c=n.chg_pct;let pts='';if(c!=null&&n.ltp){const p=n.ltp-n.ltp/(1+c/100);pts=(p>=0?'+':'')+num(p,1)+' ';}
+  const when=String(n.source||'').startsWith('end-of-day')?'close '+dmy(String(n.source).slice(-10)):(n.time?hm(n.time).slice(0,5)+' '+esc(n.source||''):esc(n.source||''));
+  return `${esc(pts)}(${esc(pct(c,2))})${when?' · '+when:''}`;}
 function notice(){
   if(demo){$('notice').innerHTML='';return;}
   const st=status||{};let h='';
