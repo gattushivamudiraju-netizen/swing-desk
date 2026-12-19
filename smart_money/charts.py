@@ -252,9 +252,10 @@ def build_intraday_nse(symbols: list[str], store_dir: Path, out_dir: Path, keep_
             if phase != "NM":                      # normal market only, not the pre-open
                 continue
             sod = ts % 86400
-            if sod < 33300 or sod > 55800:         # 9:15 to 15:30
+            if sod < 33300 or sod > 57600:         # 9:15 to 16:00
                 continue
-            k = _bucket15(ts)
+            # NSE posts the official closing price a little after 15:30: it closes the last bar
+            k = _bucket15(ts) if sod < 55800 else ts - sod + 54900
             b = bars.get(k)
             if b is None:
                 bars[k] = [k, px, px, px, px, 0]
