@@ -1,0 +1,53 @@
+# Copy to config.toml and edit. Anything you leave out uses the built-in default.
+
+[general]
+capital = 500000            # your trading capital in rupees (for position size)
+risk_per_trade_pct = 1.0    # max loss per trade if the stop is hit
+max_position_pct = 20.0     # never put more than this % of capital in one stock
+min_reward_risk = 2.0       # skip trades below 1:2
+
+[universe]
+mode = "nifty500"           # "nifty500" or "all" (all EQ stocks that pass the filters)
+min_price = 50
+min_avg_turnover_cr = 5     # 20-day average traded value in Rs crore
+allowed_series = ["EQ"]     # BE/BZ (trade-to-trade) stay excluded
+
+[scan]
+watch_min_score = 55        # Watchlist B + live watching
+plan_min_score = 70         # entry / stop / targets only at or above this score
+extended_above_sma20_pct = 10
+spike_day_pct = 12
+max_stop_pct = 8
+max_chase_atr_eod = 1.5
+earnings_warning_days = 15
+bulk_deal_days = 30
+insider_days = 90
+
+[weights]
+scheme = "prompt1"          # "prompt1" (default) or "prompt2"
+# Override any category's points (total should be 100):
+# [weights.custom]
+# delivery = 20
+# volume = 15
+
+[regime]
+pause_alerts_in_risk_off = false   # true = no breakout alerts when the market is RISK-OFF
+
+[live]
+breakout_buffer_pct = 0.2
+min_projected_rvol = 1.5    # volume pace vs normal for that time of day
+max_chase_atr = 1.0
+near_trigger_pct = 1.0
+poll_seconds = 30
+max_symbols = 100
+radar = true                # also watch the wider liquid universe for sudden live volume surges
+radar_max = 400
+radar_min_pace = 3.0
+radar_min_chg_pct = 2.0
+
+[backtest]
+max_hold_days = 20
+cost_pct_round_trip = 0.25
+
+[alerts]
+channels = ["console"]      # add "telegram" after putting the bot token and chat id in .env

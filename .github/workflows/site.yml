@@ -1,0 +1,86 @@
+name: Scanner site
+
+# Times are UTC. India is UTC+5:30.
+on:
+  schedule:
+    - cron: "45 3 * * 1-5"       # 09:15 IST market open
+    - cron: "*/15 4-9 * * 1-5"   # every 15 min, 09:30-15:15 IST
+    - cron: "40 13 * * 1-5"      # 19:10 IST evening scan after NSE publishes
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto, evening or prices"
+        default: "auto"
+      backtest:
+        description: "Run the backtest too (yes/no)"
+        default: "no"
+      debug:
+        description: "Print the site data in the log for checking (yes/no)"
+        default: "no"
+
+permissions:
+  contents: write    # only for the monthly keep-alive commit
+  pages: write
+  id-token: write
+
+concurrency:
+  group: scanner-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Restore saved data (price history, trade board, alerts)
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Scan and build the site
+        env:
+          UPSTOX_ACCESS_TOKEN: ${{ secrets.UPSTOX_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CAPITAL: ${{ vars.CAPITAL }}
+          RISK_PER_TRADE_PCT: ${{ vars.RISK_PER_TRADE_PCT }}
+        run: python -m gh_site.run ${{ github.event.inputs.mode || 'auto' }} ${{ github.event.inputs.backtest == 'yes' && '--backtest' || '' }}
+      - name: Save data for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: data-${{ github.run_id }}
+      - name: Print site data for checking
+        if: github.event.inputs.debug == 'yes'
+        run: |
+          for f in snapshot live backtest; do echo "== $f"; gzip -9c site/data/$f.json | base64 -w 3000; echo "== end $f"; done
+      - name: Keep the schedule alive (GitHub pauses schedules after 60 days without commits)
+        if: github.event_name == 'schedule' && github.event.schedule == '40 13 * * 1-5'
+        run: |
+          if [ "$(date -u +%d)" -le 7 ] && [ "$(date -u +%u)" = "1" ]; then
+            date -u +%F > keepalive.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add keepalive.txt && git commit -m "Keep the scanner schedule active" && git push || true
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

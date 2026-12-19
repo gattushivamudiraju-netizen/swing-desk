@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Money Swing Desk</title>
+<meta name="claude:search" content="A dark swing trading app for NSE stocks with a Smart Money Score out of 100, watchlists for breakouts, stocks near their breakout trigger and institutional deals, and a money simulator for practising trades with virtual money. Each stock card shows price, a score ring, trigger distance, volume pace, delivery and a trade plan with entry, stop, targets and quantity. Also called a stock screener, paper trading simulator or breakout scanner.">
+<meta name="theme-color" content="#080d18">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#0f1727;--panel2:#131d31;--well:#0b1222;--line:#1f2b42;--ink:#e8eefc;--mute:#8d9ab3;--track:#1d2840;--blue:#1a8cff;--green:#22c55e;--red:#f05252;--amber:#f5a524}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(1000px 520px at 75% -10%,#13254a 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,"Segoe UI",sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header{padding:18px 0 6px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;font-size:18px}
+.logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#18c3a5,#1a8cff);display:grid;place-items:center;flex:none}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.05;margin:14px 0 8px;letter-spacing:-.02em}
+h3{margin:18px 0 10px;font-size:17px}
+.sub{color:var(--mute);margin:0 0 12px;font-size:15px}
+.banner{border:1px solid #f5a52455;background:#f5a5241a;color:#f8c062;border-radius:14px;padding:10px 14px;font-size:14px;margin:0 0 12px}
+.banner b{color:#ffd58a}
+.bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 6px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.kpi span{display:block;font-size:13px;color:var(--mute)}
+.kpi b{font-size:19px;white-space:nowrap}
+.kpi small{display:block;font-size:12px;color:var(--mute)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 0;position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 80%,transparent);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;font:600 14px Inter,sans-serif;color:var(--mute);background:var(--well);border:1px solid var(--line);border-radius:10px;padding:0 14px;min-height:44px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 6px 20px #1a8cff40}
+.tabs span{opacity:.75;margin-left:5px;font-weight:500}
+.intro{color:var(--mute);font-size:14px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,480px),1fr));gap:14px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:16px}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.sym{color:var(--blue);font-weight:700;font-size:20px}
+.co{color:var(--mute);font-size:13px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{font-size:12px;padding:2px 9px;border-radius:999px;background:#1c2740;color:#b9c5dd;white-space:nowrap}
+.tag.go{background:#22c55e26;color:#5fe08e;font-weight:600}.tag.tr{background:#1a8cff26;color:#7dbbff;font-weight:600}
+.tag.no{background:#f5a52422;color:#f8c062;font-weight:600}.tag.bad{background:#f0525226;color:#ff8a8a;font-weight:600}
+.ring{position:relative;width:62px;height:62px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;line-height:1}
+.ring span{position:absolute;left:0;right:0;bottom:-16px;text-align:center;font-size:12px;color:var(--mute)}
+.px{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:12px}
+.px strong{font-size:28px;font-weight:700;letter-spacing:-.01em}
+.px em{font-style:normal;color:var(--mute);font-size:13px}
+.chip{font-weight:600;font-size:14px;padding:3px 9px;border-radius:8px}
+.up{background:#22c55e1c;color:#5fe08e}.dn{background:#f052521c;color:#ff8a8a}
+.pos{color:#5fe08e}.neg{color:#ff8a8a}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.st{background:var(--well);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.st span{display:block;font-size:12px;color:var(--mute)}
+.st b{font-size:15px}
+.meter{height:5px;border-radius:3px;background:var(--track);margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px}
+.plan{background:var(--well);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+.plan h3{display:flex;justify-content:space-between;margin:0 0 8px;font-size:13px;font-weight:500;color:var(--mute)}
+.plan h3 b{color:var(--ink)}
+.pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+.pg span{display:block;font-size:12px;color:var(--mute)}
+.pg b{font-size:15px}
+.pg .stop b{color:#ff8a8a}.pg .tgt b{color:#5fe08e}
+.plan p{margin:8px 0 0;font-size:13px;color:var(--mute)}
+.flag{color:#f8c062;font-size:13px;margin:10px 0 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.btn{font:600 14px Inter,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.red{background:#f052521f;border-color:#f0525266;color:#ff9b9b}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+summary{cursor:pointer;font-weight:600;font-size:14px;color:#7dbbff;min-height:36px;display:flex;align-items:center}
+.sec{font-size:14px;margin:8px 0}
+.sec h4{margin:0 0 3px;font-size:12px;color:var(--mute);font-weight:600}
+.sec ul{margin:0;padding-left:18px}
+.na{color:var(--mute)}
+.bars div{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.bars s{display:block;height:7px;border-radius:4px;background:var(--track);text-decoration:none;overflow:hidden}
+.bars s i{display:block;height:100%;background:var(--blue)}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.note h2{margin:0 0 6px;font-size:18px}
+.note p{margin:4px 0}
+.note.warn{border-color:#f5a52466}
+.log{font-size:13px;color:var(--mute);margin:8px 0 0;padding-left:18px}
+.alert{border-left:4px solid var(--blue);padding:10px 12px;background:var(--panel);border-radius:0 12px 12px 0;margin:0 0 10px}
+.alert p{margin:2px 0;font-size:14px}
+.alert .msg{white-space:pre-line;color:var(--mute);font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500;font-size:13px}
+.scroll{overflow-x:auto}
+.track{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,#f0525255,#1d2840 35%,#22c55e55);margin:12px 0 4px}
+.track i{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:#fff;transform:translateX(-2px)}
+.tl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+input{font:16px Inter,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 12px;height:44px;width:100%}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:end center;z-index:20;padding:12px}
+.modal[hidden]{display:none}
+.sheet{width:min(100%,460px);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;max-height:92vh;overflow:auto}
+.sheet h2{margin:0;font-size:20px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sum{background:var(--well);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px}
+
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;align-items:start}
+.bin{background:var(--well);border:1px solid var(--line);border-radius:16px;padding:10px}
+.bin h3{margin:2px 4px 10px;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.bin h3 span{color:var(--mute);font-weight:500}
+.bin .empty{color:var(--mute);font-size:13px;margin:4px}
+.bc{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 8px}
+.bc .r1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.bc b.s{color:var(--blue);font-size:16px}
+.bc .lv{font-size:12px;color:var(--mute);margin-top:4px}
+.bin.w h3{color:#7dbbff}.bin.e h3{color:#f8c062}.bin.t h3{color:#5fe08e}.bin.x h3{color:#ff8a8a}
+.chart{width:100%;height:190px;display:block;background:var(--well);border:1px solid var(--line);border-radius:14px}
+.rbar div{display:grid;grid-template-columns:6.5em minmax(0,1fr) 9em;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.rbar s{position:relative;display:block;height:10px;background:var(--track);border-radius:5px;text-decoration:none}
+.rbar s i{position:absolute;top:0;bottom:0;border-radius:5px}
+.rbar s em{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mute)}
+footer{color:var(--mute);font-size:13px;padding:18px 0 40px;border-top:1px solid var(--line);margin-top:20px}
+@media(min-width:760px){.modal{place-items:center}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Smart Money Swing Desk</div>
+  <h1 id="headline">Loading the latest scan…</h1>
+  <p class="sub" id="fresh">Connecting…</p>
+  <div id="banner"></div>
+  <div class="bar" id="kpis"></div>
+</header>
+<nav class="tabs" id="tabs" aria-label="Views"></nav>
+<p class="intro" id="intro"></p>
+<div id="notice"></div>
+<div id="list"></div>
+<footer>
+  <p id="disc">Research tool, not investment advice. This site only shows alerts and practice trades; it never places real orders.</p>
+  <p>Prices carry their source and time. Scores, delivery %, deals and levels come from the last end-of-day scan and say so. Missing data scores 0 and shows as data unavailable.</p>
+</footer>
+</div>
+
+<div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+  <h2 id="mtitle">Practice buy</h2>
+  <p class="sub" id="mprice"></p>
+  <form id="buyf">
+    <div class="row2"><div><label for="bqty">Quantity</label><input id="bqty" type="number" inputmode="numeric" min="1" step="1"></div>
+    <div><label for="bstop">Stop-loss ₹</label><input id="bstop" type="number" inputmode="decimal" step="0.05"></div></div>
+    <div class="row2"><div><label for="bt1">Target 1 ₹ (sell half)</label><input id="bt1" type="number" inputmode="decimal" step="0.05"></div>
+    <div><label for="bt2">Target 2 ₹ (sell rest)</label><input id="bt2" type="number" inputmode="decimal" step="0.05"></div></div>
+    <div class="sum" id="bsum"></div>
+    <div class="actions"><button class="btn pri" type="submit">Buy with virtual money</button><button class="btn" type="button" id="bcancel">Cancel</button></div>
+  </form>
+</div></div>
+
+<script id="sample" type="application/json"></script>
+<script id="sample-bt" type="application/json"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(v,d=2)=>v==null||isNaN(v)?'–':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const rs=v=>v==null||isNaN(v)?'–':(v<0?'-₹':'₹')+Math.abs(v).toLocaleString('en-IN',{maximumFractionDigits:0});
+const pct=(v,d=1)=>v==null||isNaN(v)?'–':(v>0?'+':'')+Number(v).toFixed(d)+'%';
+const pc=v=>v>0?'pos':v<0?'neg':'';
+const hm=iso=>iso&&iso.length>10?iso.slice(11,19):'';
+const dmy=iso=>{if(!iso)return '';const d=new Date(iso.slice(0,10)+'T00:00:00');return isNaN(d)?'':d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let staticMode=false,pw=store.get('smpw',''),snap=null,ver=-1,live=null,status=null,view=store.get('smview','K'),timer=null,demo=false,demoPx={};
+const COST=0.001;
+
+/* ---------------- data ---------------- */
+async function api(path,opt={}){
+  if(staticMode){const f={'/api/live':'live','/api/snapshot':'snapshot','/api/backtest':'backtest'}[path];if(!f)return {ok:false,message:'Not available on this site: it updates itself on a schedule.'};const r=await fetch('data/'+f+'.json?t='+Date.now(),{cache:'no-store'});return r.json();}
+  const r=await fetch(path,{...opt,headers:{'X-App-Password':pw,...(opt.headers||{})}});
+  if(r.status===401){askPassword();throw new Error('password');}
+  return r.json();
+}
+function askPassword(){
+  $('notice').innerHTML=`<div class="note"><h2>Enter the site password</h2><p>It is the APP_PASSWORD from the site's settings. It stays in this phone's browser.</p><form id="pwf"><input id="pwi" type="password" autocomplete="current-password" aria-label="Site password"><div class="actions"><button class="btn pri" type="submit">Open</button></div></form></div>`;
+  $('pwf').addEventListener('submit',e=>{e.preventDefault();pw=$('pwi').value;store.set('smpw',pw);$('notice').innerHTML='';boot();});
+}
+function startDemo(){
+  let s=null;try{s=JSON.parse($('sample').textContent||'null')}catch(e){}
+  if(!s){$('headline').textContent='No data yet';$('fresh').textContent='Start the scanner on your phone to load the scan.';return;}
+  demo=true;snap=s;
+  for(const x of snap.stocks)demoPx[x.symbol]={p:x.close,cp:x.close,v:0};
+  demoPx.__n={p:snap.regime_detail?.nifty||24000,cp:snap.regime_detail?.nifty||24000};
+  demoBoardInit();demoTick();setInterval(demoTick,3000);
+}
+function demoTick(){
+  const now=new Date(),iso=new Date(now.getTime()-now.getTimezoneOffset()*6e4).toISOString().slice(0,19);
+  const rows={};
+  for(const x of snap.stocks){const d=demoPx[x.symbol];const it=dboard.items[x.symbol];let bias=(x.score||0)>60?0.0006:0;if(it){if(it.status==='WATCHING')bias=0.0015;else{if(it.fate==null)it.fate=Math.random()<0.6?1:-1;bias=0.0025*it.fate;}}d.p=Math.max(1,d.p*(1+bias+(Math.random()-0.5)*0.004));d.v+=Math.random()*(x.avg_volume||1e5)/120;
+    rows[x.symbol]={ltp:+d.p.toFixed(2),chg_pct:(d.p/d.cp-1)*100,vwap:null,pace:d.v/((x.avg_volume||1)*0.3),time:iso,source:'Simulated',alerts:[]};}
+  const n=demoPx.__n;n.p=n.p*(1+(Math.random()-0.5)*0.0015);
+  live={now_ist:iso,market_open:true,monitor_running:false,source:'Simulated sample prices',regime_now:snap.regime,nifty:{ltp:n.p,chg_pct:(n.p/n.cp-1)*100,time:iso},rows};
+  status=status||{phase:'Sample',notes:[],alerts:[],price_mode:'demo'};
+  demoBoardUpdate(rows,iso);live.board=demoBoard();
+  simCheck();if($('modal').hidden)render();else updBuy();
+}
+
+/* ---------------- money simulator ---------------- */
+let sim=store.get('sm-sim-v1',null)||{start:500000,cash:500000,pos:[],hist:[]};
+const saveSim=()=>store.set('sm-sim-v1',sim);
+function priceNow(sym){const q=live?.rows?.[sym];if(q?.ltp!=null)return {p:q.ltp,t:q.time,src:q.source};const s=snap?.stocks?.find(x=>x.symbol===sym);return s?{p:s.close,t:snap.eod_date,src:'end-of-day close'}:null;}
+function closePos(i,qty,px,why){
+  const p=sim.pos[i];qty=Math.min(qty,p.qty);
+  const pnl=(px-p.entry)*qty-COST*(px+p.entry)*qty;
+  sim.cash+=px*qty*(1-COST);p.qty-=qty;
+  sim.hist.unshift({sym:p.sym,qty,entry:p.entry,exit:px,pnl,why,at:live?.now_ist||new Date().toISOString()});
+  if(p.qty<=0)sim.pos.splice(i,1);
+  saveSim();
+}
+function simCheck(){
+  if(!live?.market_open)return;
+  for(let i=sim.pos.length-1;i>=0;i--){
+    const p=sim.pos[i],q=live.rows?.[p.sym];if(!q?.ltp)continue;
+    if(live.now_ist&&q.time&&q.time.slice(0,10)!==live.now_ist.slice(0,10))continue;   // only today's prices move a position
+    const px=q.ltp;
+    if(px<=p.stop){closePos(i,p.qty,px,p.half?'stop at entry after Target 1':'stop-loss hit');continue;}
+    if(px>=p.t2){closePos(i,p.qty,px,'Target 2 hit');continue;}
+    if(!p.half&&px>=p.t1){const h=Math.floor(p.qty/2);p.half=true;p.stop=p.entry;if(h>0)closePos(i,h,px,'Target 1 hit: sold half, stop moved to entry');else saveSim();}
+  }
+}
+let buying=null,btWasRunning=false;
+function openBuy(sym){
+  const s=snap.stocks.find(x=>x.symbol===sym),pn=priceNow(sym);if(!s||!pn)return;
+  const p=pn.p,pl=s.plan;
+  const stop=pl?.stop&&pl.stop<p?pl.stop:+(p-2*(s.atr||p*0.03)).toFixed(2);
+  const risk=Math.max(0.01,p-stop);
+  const t1=pl?.t1&&pl.t1>p?pl.t1:+(p+2*risk).toFixed(2),t2=pl?.t2&&pl.t2>t1?pl.t2:+(p+3*risk).toFixed(2);
+  const qty=Math.max(1,Math.min(Math.floor(equity()*0.01/risk),Math.floor(sim.cash/(p*(1+COST)))));
+  buying=sym;$('mtitle').textContent='Practice buy · '+sym;
+  $('bqty').value=qty;$('bstop').value=stop;$('bt1').value=t1;$('bt2').value=t2;
+  updBuy();$('modal').hidden=false;$('bqty').focus();
+}
+function updBuy(){
+  if(!buying)return;const pn=priceNow(buying);if(!pn)return;const p=pn.p,q=+$('bqty').value||0,st=+$('bstop').value||0,t1=+$('bt1').value||0;
+  $('mprice').textContent=`Fills at ₹${num(p)} (${pn.src}${hm(pn.t)?' · '+hm(pn.t):''}). Charges 0.1% each side.`;
+  const cost=q*p*(1+COST),risk=(p-st)*q,rr=st<p&&t1>p?(t1-p)/(p-st):null;
+  $('bsum').innerHTML=`Cost ${rs(cost)} of ${rs(sim.cash)} cash · Risk if stopped ${rs(risk)} (${(risk/equity()*100).toFixed(2)}% of equity) · Reward:risk ${rr?'1:'+rr.toFixed(1):'–'}${cost>sim.cash?'<br><b class="neg">Not enough virtual cash.</b>':''}${st>=p?'<br><b class="neg">Stop must be below the price.</b>':''}${t1<=p?'<br><b class="neg">Target 1 must be above the price.</b>':''}`;
+}
+['bqty','bstop','bt1','bt2'].forEach(id=>$(id).addEventListener('input',updBuy));
+$('bcancel').addEventListener('click',()=>{$('modal').hidden=true;buying=null;render();});
+$('modal').addEventListener('click',e=>{if(e.target===$('modal')){$('modal').hidden=true;buying=null;render();}});
+$('buyf').addEventListener('submit',e=>{
+  e.preventDefault();const pn=priceNow(buying);if(!pn)return;
+  const p=pn.p,q=Math.floor(+$('bqty').value||0),st=+$('bstop').value,t1=+$('bt1').value,t2=+$('bt2').value;
+  if(q<1||st>=p||t1<=p||q*p*(1+COST)>sim.cash){updBuy();return;}
+  sim.cash-=q*p*(1+COST);
+  sim.pos.push({id:Date.now(),sym:buying,qty:q,entry:p,stop:st,t1,t2:Math.max(t2,t1),half:false,at:live?.now_ist||new Date().toISOString(),src:pn.src});
+  saveSim();$('modal').hidden=true;buying=null;view='S';store.set('smview',view);render();
+});
+function equity(){return sim.cash+sim.pos.reduce((a,p)=>a+p.qty*(priceNow(p.sym)?.p??p.entry),0);}
+function simStats(){
+  const eq=equity(),open=sim.pos.reduce((a,p)=>a+((priceNow(p.sym)?.p??p.entry)-p.entry)*p.qty,0),real=sim.hist.reduce((a,h)=>a+h.pnl,0);
+  return {eq,open,real,done:sim.hist.length,wins:sim.hist.filter(h=>h.pnl>0).length,ret:(eq/sim.start-1)*100};
+}
+function simView(){
+  const k=simStats();
+  let h=`<div class="note"><h2>Money simulator</h2><p>Practise the scanner's trades with virtual money. Fills at the price shown on the page with 0.1% charges each side. Target 1 sells half and moves the stop to your entry; Target 2 sells the rest. Stops and targets are checked only while this page is open${demo?', and in this preview the prices are simulated':''}.</p></div>`;
+  h+=`<div class="bar"><div class="kpi"><span>Equity</span><b>${rs(k.eq)}</b><small class="${pc(k.ret)}">${pct(k.ret,2)} since start</small></div>
+<div class="kpi"><span>Cash</span><b>${rs(sim.cash)}</b><small>start ${rs(sim.start)}</small></div>
+<div class="kpi"><span>Open P&amp;L</span><b class="${pc(k.open)}">${rs(k.open)}</b><small>${sim.pos.length} open</small></div>
+<div class="kpi"><span>Booked P&amp;L</span><b class="${pc(k.real)}">${rs(k.real)}</b><small>${k.done?`${k.wins} of ${k.done} exits in profit`:'no exits yet'}</small></div></div>`;
+  h+=`<h3>Open positions</h3>`;
+  h+=sim.pos.length?`<div class="grid">${sim.pos.map((p,i)=>{const pn=priceNow(p.sym),px=pn?.p??p.entry,pl=(px-p.entry)*p.qty,lo=Math.min(p.stop,px),hi=Math.max(p.t2,px),at=hi>lo?(px-lo)/(hi-lo)*100:50;
+    return `<article class="card"><div class="head"><div><div class="sym">${esc(p.sym)}</div><div class="co">${esc(p.qty)} shares at ₹${num(p.entry)} · ${esc(dmy(p.at))}${p.half?' · half sold':''}</div></div><div style="text-align:right"><b style="font-size:20px">₹${num(px)}</b><div class="${pc(pl)}">${rs(pl)} (${pct((px/p.entry-1)*100,2)})</div></div></div>
+<div class="track"><i style="left:${Math.max(0,Math.min(100,at))}%"></i></div><div class="tl"><span>Stop ₹${num(p.stop)}</span><span>T1 ₹${num(p.t1)}</span><span>T2 ₹${num(p.t2)}</span></div>
+<p class="co" style="margin:8px 0 0">Price: ${esc(pn?.src||'')}${hm(pn?.t)?' · '+esc(hm(pn.t)):''}</p>
+<div class="actions"><button class="btn red" data-close="${i}">Sell all at ₹${num(px)}</button></div></article>`}).join('')}</div>`:`<div class="note"><p>No open positions. Tap <b>Practice buy</b> on any stock card.</p></div>`;
+  if(sim.hist.length)h+=`<h3>Closed trades</h3><div class="scroll"><table class="stack"><thead><tr><th>Stock</th><th>Qty</th><th>Buy</th><th>Sell</th><th>P&amp;L</th><th>Why</th><th>When</th></tr></thead><tbody>${sim.hist.slice(0,60).map(x=>`<tr><td><b>${esc(x.sym)}</b></td><td>${esc(x.qty)}</td><td>₹${num(x.entry)}</td><td>₹${num(x.exit)}</td><td class="${pc(x.pnl)}">${rs(x.pnl)}</td><td>${esc(x.why)}</td><td>${esc(dmy(x.at))} ${esc(hm(x.at).slice(0,5))}</td></tr>`).join('')}</tbody></table></div>`;
+  h+=`<h3>Settings</h3><div style="max-width:300px"><label for="scap">Starting virtual money ₹</label><input id="scap" type="number" inputmode="numeric" min="10000" step="10000" value="${esc(sim.start)}"></div>
+<div class="actions"><button class="btn" id="sreset">Start over with this amount</button><span id="sconf"></span></div>`;
+  return h;
+}
+
+/* ---------------- trade board ---------------- */
+let dboard={items:{},closed:[]};
+function lvOf(s){const lv=s.levels||{},trig=s.trigger_live||lv.trigger;let st=lv.stop,t1=lv.t1,t2=lv.t2;if(!trig||!st||!t1||st>=trig)return null;if(t1<=trig){const r=trig-st;t1=trig+2*r;t2=trig+3*r;}return {trigger:trig,stop:st,t1,t2:Math.max(t2||0,t1+(t1-trig)/2)};}
+function demoBoardInit(){for(const s of snap.stocks){if(!s.lists?.length)continue;const lv=lvOf(s);if(!lv)continue;
+  dboard.items[s.symbol]={symbol:s.symbol,status:'WATCHING',added:snap.eod_date,...lv,score:s.score,verdict:s.verdict,plan_ok:!!s.plan,atr:s.atr};
+  demoPx[s.symbol].p=lv.trigger*(1-0.004-Math.random()*0.02);}}
+function bclose(sym,it,px,t,why){const risk=it.risk||(it.entry-it.stop);let r=(px-it.entry)/risk;
+  if(why==='STOP_AFTER_T1'||(why==='T2'&&it.t1_price))r=0.5*((it.t1_price||it.t1)-it.entry)/risk+0.5*(px-it.entry)/risk;
+  dboard.closed.unshift({...it,status:why,exit:px,exit_time:t,r:+r.toFixed(2),ret_pct:+((px/it.entry-1)*100).toFixed(2)});delete dboard.items[sym];}
+function demoBoardUpdate(rows,t){for(const [sym,it] of Object.entries(dboard.items)){const q=rows[sym];if(!q)continue;const px=q.ltp;it.last=px;it.last_time=t;
+  if(it.status==='WATCHING'){if(px>=it.trigger)Object.assign(it,{status:'ENTERED',entry:px,entry_time:t,risk:+(px-it.stop).toFixed(2)});continue;}
+  const stopNow=it.status==='TARGET'?it.entry:it.stop;
+  if(px<=stopNow)bclose(sym,it,px,t,it.status==='TARGET'?'STOP_AFTER_T1':'STOPPED');
+  else if(px>=it.t2)bclose(sym,it,px,t,'T2');
+  else if(it.status==='ENTERED'&&px>=it.t1)Object.assign(it,{status:'TARGET',t1_time:t,t1_price:px});}}
+function demoBoard(){const items=Object.values(dboard.items),rs=dboard.closed.map(c=>c.r),w=rs.filter(r=>r>0);
+  return {items,closed:dboard.closed,updated:live?.now_ist,summary:{watching:items.filter(i=>i.status==='WATCHING').length,entered:items.filter(i=>i.status==='ENTERED').length,target_open:items.filter(i=>i.status==='TARGET').length,closed:rs.length,win_rate_pct:rs.length?+(w.length/rs.length*100).toFixed(1):null,avg_r:rs.length?+(rs.reduce((a,b)=>a+b,0)/rs.length).toFixed(2):null,total_r:rs.length?+rs.reduce((a,b)=>a+b,0).toFixed(2):null}};}
+const WHY={STOPPED:'Stop-loss hit',T2:'Target 2 hit',STOP_AFTER_T1:'Target 1 hit, rest out at entry',EXPIRED:'Expired',TARGET:'Target 1 hit, holding for Target 2',ENTERED:'Entered',WATCHING:'Watching'};
+function bcard(it){
+  const q=live?.rows?.[it.symbol],sc=snap?.stocks?.find(s=>s.symbol===it.symbol),px=q?.ltp??it.last??it.exit??sc?.close,closed=it.exit!=null;
+  let right='',mid='';
+  if(it.status==='WATCHING'){const d=px?(it.trigger/px-1)*100:null;right=px?`₹${num(px)}`:'';mid=`${d!=null?esc(d.toFixed(1))+'% below entry trigger':'waiting for a price'} · score ${num(it.score,0)}${it.plan_ok?'':' · watch-only levels'}`;}
+  else if(!closed){const r=px&&it.risk?(px-it.entry)/it.risk:null;right=`₹${num(px)} <span class="${pc(px-it.entry)}">${esc(pct((px/it.entry-1)*100,2))}</span>`;mid=`Entered ₹${num(it.entry)} ${esc(dmy(it.entry_time))} ${esc(hm(it.entry_time).slice(0,5))} · ${r!=null?esc((r>0?'+':'')+r.toFixed(2))+'R now':''}${it.late?' · entered late (extended)':''}`;}
+  else{right=`<span class="${pc(it.r)}">${esc((it.r>0?'+':'')+num(it.r,2))}R</span>`;mid=`${esc(WHY[it.status]||it.status)} · ₹${num(it.entry)} → ₹${num(it.exit)} (${esc(pct(it.ret_pct,2))}) · ${esc(dmy(it.exit_time))}`;}
+  return `<div class="bc"><div class="r1"><b class="s">${esc(it.symbol)}</b><span>${right}</span></div><div class="lv">${mid}</div><div class="lv">Entry ₹${num(it.trigger)} · Stop ₹${num(it.stop)} · T1 ₹${num(it.t1)} · T2 ₹${num(it.t2)}</div></div>`;
+}
+function boardView(){
+  const B=live?.board||{items:[],closed:[],summary:{}},S=B.summary||{},items=B.items||[],cl=B.closed||[];
+  const bins=[['w','Watching',items.filter(i=>i.status==='WATCHING').sort((a,b)=>(a.trigger/(a.last||a.trigger))-(b.trigger/(b.last||b.trigger)))],
+    ['e','Entered',items.filter(i=>i.status==='ENTERED')],
+    ['t','Target hit',[...items.filter(i=>i.status==='TARGET'),...cl.filter(c=>c.status==='T2'||c.status==='STOP_AFTER_T1')]],
+    ['x','Stop-loss hit',cl.filter(c=>c.status==='STOPPED')],['x','Expired',cl.filter(c=>c.status==='EXPIRED')]];
+  let h=`<div class="bar"><div class="kpi"><span>Watching</span><b>${esc(S.watching??0)}</b><small>waiting for entry</small></div>
+<div class="kpi"><span>Entered</span><b>${esc((S.entered??0)+(S.target_open??0))}</b><small>${esc(S.target_open??0)} past Target 1</small></div>
+<div class="kpi"><span>Closed</span><b>${esc(S.closed??0)}</b><small>${S.win_rate_pct!=null?esc(S.win_rate_pct)+'% in profit':'none yet'}</small></div>
+<div class="kpi"><span>Average result</span><b class="${pc(S.avg_r)}">${S.avg_r!=null?esc((S.avg_r>0?'+':'')+S.avg_r)+'R':'–'}</b><small>${S.total_r!=null?'total '+esc(S.total_r)+'R':'1R = the planned risk'}</small></div></div>`;
+  h+=`<div class="bins">${bins.map(([c,l,a])=>`<section class="bin ${c}"><h3>${l}<span>${a.length}</span></h3>${a.length?a.map(bcard).join(''):'<p class="empty">None yet</p>'}</section>`).join('')}</div>`;
+  h+=`<p class="intro" style="margin-top:12px">${demo?'Sample stocks with simulated prices, so you can watch them move between bins.':'Moves are checked about every 30 seconds while the market is open, using '+esc(live?.source||'the latest prices')+'. Entries use the price the site saw at that moment.'} Target 1 moves the stop to the entry price; Target 2 closes the trade.</p>`;
+  return h;
+}
+
+/* ---------------- backtest ---------------- */
+let bt=null,btAsked=false;
+async function loadBt(){if(demo){try{bt=JSON.parse($('sample-bt').textContent||'null')}catch(e){}return;}try{const r=await api('/api/backtest');bt=r.backtest;}catch(e){}}
+function curveSvg(c){if(!c?.length)return '';const W=600,H=190,P=24,v=c.map(x=>x[1]),mn=Math.min(0,...v),mx=Math.max(0,...v),sx=i=>P+i/(Math.max(1,c.length-1))*(W-2*P),sy=y=>H-P-(y-mn)/((mx-mn)||1)*(H-2*P);
+  const pts=c.map((x,i)=>sx(i).toFixed(1)+','+sy(x[1]).toFixed(1)).join(' ');const last=v[v.length-1];
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Cumulative result in R"><line x1="${P}" x2="${W-P}" y1="${sy(0)}" y2="${sy(0)}" stroke="#3a4a6a" stroke-dasharray="4 4"/><polyline fill="none" stroke="${last>=0?'#22c55e':'#f05252'}" stroke-width="2.5" points="${pts}" vector-effect="non-scaling-stroke"/></svg>
+<div class="tl"><span>${esc(dmy(c[0][0]))}</span><span>Cumulative ${esc((last>0?'+':'')+last.toFixed(1))}R over ${c.length} closed trades</span><span>${esc(dmy(c[c.length-1][0]))}</span></div>`;}
+function rbars(d){const e=Object.entries(d||{}).filter(([,s])=>s.trades);if(!e.length)return '<p class="na">No trades.</p>';const m=Math.max(0.5,...e.map(([,s])=>Math.abs(s.avg_r||0)));
+  return `<div class="rbar">${e.map(([k,s])=>{const v=s.avg_r||0,w=Math.abs(v)/m*50;return `<div><span>${esc(k)}</span><s><em></em><i style="${v>=0?'left:50%':'right:50%'};width:${w}%;background:${v>=0?'var(--green)':'var(--red)'}"></i></s><span>${esc((v>0?'+':'')+num(v,2))}R · ${esc(num(s.win_rate_pct,0))}% · ${esc(s.trades)}</span></div>`}).join('')}</div>`;}
+function btView(){
+  if(!btAsked){btAsked=true;loadBt().then(()=>{if(view==='X')render(true);});}
+  const run=demo||staticMode?'':`<div class="actions"><button class="btn pri" id="btrun">${status?.backtest_running?'Backtest running…':'Run the backtest again'}</button><span class="na" id="btmsg"></span></div>`;
+  if(!bt)return `<div class="note"><h2>Backtest</h2><p>${status?.backtest_running?'The backtest is running on your saved history. It takes a few minutes.':demo?'Loading…':'No backtest yet. It runs on the price history the scanner has downloaded (about a year).'}</p></div>${run}`;
+  const o=bt.overall||{};
+  let h=`<div class="note"><h2>Backtest ${esc(dmy(bt.start))} ${esc(String(bt.start||'').slice(0,4))} to ${esc(dmy(bt.end))} ${esc(String(bt.end||'').slice(0,4))}</h2><p>${demo?'<b>Sample data:</b> made-up stocks, so these numbers say nothing about real markets. ':''}Same score and breakout rules on past end-of-day data: buy at the next day's open, exit at the stop, at Target 1, or after 20 days. Costs of 0.25% a round trip are taken off.</p></div>`;
+  h+=`<div class="bar"><div class="kpi"><span>Trades</span><b>${esc(o.trades??0)}</b><small>${esc(o.closed??0)} closed</small></div>
+<div class="kpi"><span>In profit</span><b>${esc(num(o.win_rate_pct,1))}%</b><small>${esc(num(o.target_pct,0))}% hit Target 1</small></div>
+<div class="kpi"><span>Average result</span><b class="${pc(o.avg_r)}">${esc((o.avg_r>0?'+':'')+num(o.avg_r,2))}R</b><small>profit factor ${esc(num(o.profit_factor,2))}</small></div>
+<div class="kpi"><span>Worst drawdown</span><b class="neg">${esc(num(o.max_drawdown_r,1))}R</b><small>${esc(num(o.stopped_pct,0))}% stopped out</small></div></div>`;
+  h+=`<h3>Result over time</h3>${curveSvg(bt.curve)}`;
+  h+=`<h3>By Smart Money Score</h3><p class="intro">If higher scores don't show better results, the score isn't helping in this period.</p>${rbars(bt.by_bucket)}`;
+  h+=`<h3>By market regime on the signal day</h3>${rbars(bt.by_regime)}`;
+  h+=`<p class="intro">Buying any stock on any day returned ${esc(pct(bt.baseline_fwd10_pct,2))} over 10 days on average in this period, for comparison.</p>`;
+  if(bt.trades?.length)h+=`<h3>Latest backtest trades</h3><div class="scroll"><table class="stack"><thead><tr><th>Stock</th><th>Entry</th><th>Exit</th><th>Result</th><th>R</th><th>Score</th></tr></thead><tbody>${bt.trades.slice(0,40).map(x=>`<tr><td><b>${esc(x.symbol)}</b></td><td>${esc(dmy(x.entry_date))} ₹${num(x.entry)}</td><td>${esc(dmy(x.exit_date))} ₹${num(x.exit)}</td><td>${esc(x.outcome)}</td><td class="${pc(x.r)}">${esc(num(x.r,2))}</td><td>${esc(num(x.score,0))}</td></tr>`).join('')}</tbody></table></div>`;
+  h+=`<p class="intro">Limits: today's stock list is used for the whole period, so stocks that dropped out are missing; bulk/block deal history exists for ${esc(bt.deals_history_days??0)} days only; past results don't promise future ones.</p>${run}`;
+  return h;
+}
+
+/* ---------------- views ---------------- */
+const VIEWS=[['K','Trade board'],['C','Breakouts'],['B','Near trigger'],['A','Institutional'],['T','Top scores'],['S','Simulator'],['X','Backtest'],['L','Alerts'],['M','Market']];
+const INTRO={C:'Closed above the 50-day high on 1.5x+ volume with a strong close (end-of-day). The price shows whether it is holding.',
+B:'Score 55+ and within 8% under resistance, sorted by how close the price is to the breakout trigger.',
+A:'Confirmed exchange disclosures: bulk/block deals by fund, insurer or FPI names, promoter buying, holding increases.',
+T:'Highest Smart Money Scores from the last end-of-day scan, traps and distribution left out.',
+K:'Every shortlisted stock moves on its own: Watching until the price crosses its entry trigger, then Entered, then Target hit or Stop-loss hit. Paper tracking of the scanner\'s signals, never real orders.',X:'',S:'',L:'Breakout alerts during market hours, newest first.',M:''};
+function tabs(){
+  const bs=live?.board?.summary||{};const c=snap?.counts||{},n={K:(bs.entered||0)+(bs.target_open||0)||'',C:c.C,B:c.B,A:c.A,T:snap?snap.stocks.filter(s=>s.top).length:'',S:sim.pos.length||'',L:status?.alerts?.length||''};
+  $('tabs').innerHTML=VIEWS.map(([k,l])=>`<button data-v="${k}" aria-pressed="${view===k}">${l}${n[k]!==undefined&&n[k]!==''?`<span>${esc(n[k])}</span>`:''}</button>`).join('');
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;store.set('smview',view);render(true);});
+
+function header(){
+  const L=live||{},open=L.market_open,reg=L.regime_now||snap?.regime||'–';
+  if(snap){const c=snap.counts;$('headline').textContent=`${c.C} breakout${c.C===1?'':'s'}, ${c.B} near trigger · ${reg}`;}
+  const t=L.now_ist?hm(L.now_ist):'';
+  $('fresh').innerHTML=demo?`Sample data · scan of ${esc(dmy(snap?.eod_date))} · prices simulated every 3 s`:
+    `Prices: ${open?'market open':'market closed, last trade'} · ${esc(L.source||'')}${t?' · updated '+t+' IST':''}${staticMode?' · refreshes about every 15 min in market hours':''}<br>Scores: end-of-day ${snap?esc(dmy(snap.eod_date)):'–'} · ${snap?esc(snap.price_source):''}`;
+  $('banner').innerHTML=demo?`<div class="banner"><b>Preview with sample data.</b> These are made-up stocks and simulated prices, so you can try the cards and the money simulator. Real prices need the scanner running on your phone in Termux, which opens this same page at 127.0.0.1:7860 with Yahoo prices (Upstox later).</div>`:'';
+  const k=simStats(),n=L.nifty;
+  $('kpis').innerHTML=`<div class="kpi"><span>Nifty 50</span><b>${n?num(n.ltp):'–'}</b><small class="${pc(n?.chg_pct)}">${n?pct(n.chg_pct,2):'no price yet'}</small></div>
+<div class="kpi"><span>Market regime</span><b>${esc(reg)}</b><small>${demo?'sample':open?'adjusted live':'end-of-day'}</small></div>
+<div class="kpi"><span>Simulator equity</span><b>${rs(k.eq)}</b><small class="${pc(k.ret)}">${pct(k.ret,2)}</small></div>
+<div class="kpi"><span>Scanned</span><b>${esc(snap?.scored_count??'–')}</b><small>liquid stocks</small></div>`;
+}
+function notice(){
+  if(demo){$('notice').innerHTML='';return;}
+  const st=status||{};let h='';
+  if(st.token_ok===false)h+=`<div class="note warn"><h2>Upstox did not accept the token</h2><p>${esc(st.token)}</p><p>Yahoo prices are used meanwhile. Never paste the token into a chat.</p></div>`;
+  if(!snap||st.busy)h+=`<div class="note"><h2>${snap?'Updating the scan':'Building the first scan'}</h2><p>${esc(st.phase||'Starting')}</p>${st.notes?.length?`<ul class="log">${st.notes.slice(-5).map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}</div>`;
+  $('notice').innerHTML=h;
+}
+const liveOf=s=>live?.rows?.[s.symbol]||null;
+const trigOf=s=>s.trigger_live||s.plan?.trigger||null;
+function distOf(s){const q=liveOf(s),t=trigOf(s),p=q?.ltp??s.close;return t&&p?(t/p-1)*100:null}
+function vtag(v){const m={'STRONG ACCUMULATION':'go','EARLY ACCUMULATION':'tr','DISTRIBUTION':'bad','OPERATOR TRAP':'bad'};return `<span class="tag ${m[v]||'no'}">${esc(v||'')}</span>`}
+function ring(score){const C=2*Math.PI*25,v=Math.max(0,Math.min(100,score||0)),col=v>=70?'var(--green)':v>=55?'var(--blue)':'var(--amber)';
+  return `<div class="ring" title="Smart Money Score ${num(score,0)} of 100"><svg width="62" height="62" viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="25" fill="none" stroke="var(--track)" stroke-width="5"/><circle cx="31" cy="31" r="25" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(v/100*C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${num(score,0)}</b><span>Score</span></div>`}
+function card(s){
+  const q=liveOf(s),t=trigOf(s),d=distOf(s);
+  let price,lab,chg;
+  if(q?.ltp!=null){const today=live.now_ist&&q.time&&q.time.slice(0,10)===live.now_ist.slice(0,10);price=q.ltp;chg=q.chg_pct;
+    lab=demo?'simulated '+hm(q.time):(today&&live.market_open?'':'last trade ')+(today?hm(q.time):dmy(q.time)+' '+hm(q.time).slice(0,5))+' · '+String(q.source||'').replace(' (may be delayed)','');}
+  else{price=s.close;chg=s.chg_pct;lab='end-of-day close '+dmy(snap.eod_date);}
+  const near=d==null?0:Math.max(0,Math.min(100,100-d*12));
+  const plan=s.plan?`<div class="plan"><h3>Trade plan <b>${esc(snap.risk_pct)}% risk</b></h3><div class="pg">
+<div><span>Entry zone</span><b>₹${num(s.plan.entry_zone?.[0])} – ${num(s.plan.entry_zone?.[1])}</b></div><div class="stop"><span>Stop-loss</span><b>₹${num(s.plan.stop)}</b></div>
+<div class="tgt"><span>Target 1</span><b>₹${num(s.plan.t1)}</b></div><div class="tgt"><span>Target 2</span><b>₹${num(s.plan.t2)}</b></div>
+<div><span>Quantity</span><b>${esc(s.plan.qty??'–')} shares</b></div><div><span>Reward:risk</span><b>1:${esc(num(s.plan.rr,1))}</b></div></div>
+<p>End-of-day levels from ${esc(dmy(snap.eod_date))}. You decide and place any real order yourself.</p></div>`:`<p class="flag" style="color:var(--mute)">Trade plan withheld: ${esc(s.why_no_plan)}.</p>`;
+  return `<article class="card"><div class="head"><div><div class="sym">${esc(s.symbol)}</div><div class="co">${esc([s.company,s.industry].filter(Boolean).join(' · '))}</div>
+<div class="meta">${vtag(s.verdict)}${t&&d!=null&&d<=0?'<span class="tag go">Above trigger</span>':''}${(q?.alerts||[]).map(a=>`<span class="tag tr">${esc(a)}</span>`).join('')}</div></div>${ring(s.score)}</div>
+<div class="px"><strong>₹${num(price)}</strong><span class="chip ${chg>=0?'up':'dn'}">${esc(pct(chg,2))}</span><em>${esc(lab)}</em></div>
+<div class="stats">
+<div class="st"><span>Trigger ${t?'₹'+num(t):''}</span><b>${t&&d!=null?(d<=0?'Above':esc(d.toFixed(1))+'% away'):'–'}</b><div class="meter"><i style="width:${near}%;background:${d!=null&&d<=1.5?'var(--green)':'var(--blue)'}"></i></div></div>
+<div class="st"><span>Volume pace ${q?.pace!=null?'(today)':'(EOD RVOL)'}</span><b>${q?.pace!=null?num(q.pace,1):num(s.rvol,1)}x</b><div class="meter"><i style="width:${Math.min(100,(q?.pace??s.rvol??0)/3*100)}%;background:var(--amber)"></i></div></div>
+<div class="st"><span>Delivery (EOD)</span><b>${s.deliv_pct!=null?num(s.deliv_pct,0)+'% vs '+num(s.deliv_avg_pct,0)+'%':'<span class="na">unavailable</span>'}</b></div>
+<div class="st"><span>RSI · RS vs Nifty 20d</span><b>${num(s.rsi,0)} · ${esc(pct(s.rs20))}</b></div></div>
+${plan}${s.flags?.length?`<p class="flag">Watch out: ${esc(s.flags.slice(0,3).join('; '))}</p>`:''}
+<div class="actions"><button class="btn pri" data-buy="${esc(s.symbol)}">Practice buy</button></div>
+<details data-d="${esc(s.symbol)}"${openDetails.has(s.symbol)?' open':''}><summary>Evidence and score breakdown</summary>${detail(s)}</details></article>`;
+}
+const openDetails=new Set();
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.d){d.open?openDetails.add(d.dataset.d):openDetails.delete(d.dataset.d);}},true);
+function detail(s){
+  let h=`<div class="sec"><h4>Confirmed (exchange disclosures)</h4>${s.confirmed?.length?`<ul>${s.confirmed.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<span class="na">None in the window'+(snap.data?.bulk_block_deals?'':' (bulk/block deal data unavailable)')+'</span>'}</div>`;
+  h+=`<div class="sec"><h4>Inferred from price, volume and delivery</h4>${s.inferred?.length?esc(s.inferred.join(', ')):'<span class="na">No strong signals</span>'}</div>`;
+  if(s.unavailable?.length)h+=`<div class="sec"><h4>Data unavailable (scored 0)</h4><span class="na">${esc(s.unavailable.join(', '))}</span></div>`;
+  h+=`<div class="sec"><h4>Technicals (end-of-day)</h4>20 EMA ${num(s.ema20)} · 50 EMA ${num(s.ema50)} · 200 DMA ${num(s.sma200)} · ${esc(pct(s.ext_sma20_pct))} vs 20 DMA · vs sector ${esc(pct(s.rs_sector20))} · F&amp;O ${esc(s.fo_signal||'not F&O or OI unavailable')} · Support ${num(s.support)} · Resistance ${num(s.resistance)}</div>`;
+  const w=snap.weights||{};
+  h+=`<div class="sec"><h4>Score breakdown (max reachable with available data: ${num(s.score_max,0)})</h4><div class="bars">${Object.entries(s.points||{}).filter(([k])=>w[k]).map(([k,v])=>`<div><span>${esc(k.replace('_',' '))}</span><s><i style="width:${Math.min(100,(v||0)/w[k]*100)}%"></i></s><span>${num(v,1)}/${esc(w[k])}</span></div>`).join('')}</div></div>`;
+  return h;
+}
+function market(){
+  const d=snap?.data||{},f=d.fetch||{},r=snap?.regime_detail||{};
+  const yes=v=>v?'available':'<span class="na">unavailable</span>';
+  let h=`<div class="note"><h2>Market regime: ${esc(live?.regime_now||snap?.regime||'–')}</h2><p>End-of-day ${esc(dmy(snap?.eod_date))}: Nifty 50 ${num(r.nifty)} vs 50-day average ${num(r.nifty_sma50)}, ${num(r.breadth_pct,0)}% of stocks above their 50-day average.</p></div>`;
+  if(snap?.sectors?.length)h+=`<h3>Strongest sectors (20 days)</h3><div class="bars">${snap.sectors.slice(0,10).map(s=>`<div><span>${esc(s.sector)}</span><s><i style="width:${Math.max(2,Math.min(100,50+(s.ret20||0)*4))}%"></i></s><span class="${pc(s.ret20)}">${esc(pct(s.ret20))}</span></div>`).join('')}</div>`;
+  if(snap?.avoid?.length)h+=`<h3>Avoid list</h3><div class="scroll"><table class="stack"><thead><tr><th>Stock</th><th>Verdict</th><th>Why</th></tr></thead><tbody>${snap.avoid.map(a=>`<tr><td><b>${esc(a.symbol)}</b></td><td>${esc(a.verdict)}</td><td>${esc((a.flags||[]).join('; '))}</td></tr>`).join('')}</tbody></table></div>`;
+  h+=`<h3>Data health</h3><table><tbody>
+<tr><td>Prices for scores</td><td>${esc(snap?.price_source||'–')}</td></tr><tr><td>Live prices</td><td>${esc(live?.source||'–')}</td></tr>
+<tr><td>Delivery %</td><td>${yes(d.delivery)}</td></tr><tr><td>Bulk / block deals</td><td>${yes(d.bulk_block_deals)}</td></tr>
+<tr><td>Insider trades</td><td>${yes(d.insider)}</td></tr><tr><td>F&amp;O open interest</td><td>${yes(d.fo_oi)}</td></tr>
+<tr><td>Universe</td><td>${esc(snap?.universe||'–')}</td></tr><tr><td>Last download</td><td>${esc(f.fetched_at_ist||'–')}</td></tr>
+<tr><td>Upstox</td><td>${esc(demo?'not used in the preview':status?.token||'–')}</td></tr><tr><td>Telegram alerts</td><td>${status?.telegram?'on':'off (optional)'}</td></tr></tbody></table>`;
+  if(!demo&&!staticMode)h+=`<div class="actions"><a class="btn" id="rep" href="#">Full evening report</a><button class="btn" id="rescan">Run the scan again</button><button class="btn" id="tok">Check Upstox token</button></div><p class="na" id="msg"></p>`;
+  if(staticMode){const m=location.hostname.match(/^([^.]+)\.github\.io$/),repo=location.pathname.split('/').filter(Boolean)[0];if(m&&repo)h+=`<div class="actions"><a class="btn" href="https://github.com/${esc(m[1])}/${esc(repo)}/actions/workflows/site.yml">Run a scan now on GitHub</a></div><p class="na">Opens GitHub: tap Run workflow. The page refreshes by itself when the run finishes.</p>`;}
+  if(status?.notes?.length)h+=`<h3>Recent activity</h3><ul class="log">${status.notes.slice().reverse().map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`;
+  return h;
+}
+function alertsView(){
+  const a=status?.alerts||[];
+  if(!a.length)return `<div class="note"><p>No alerts yet. During market hours (9:15 AM – 3:30 PM) the scanner watches the list and alerts on breakouts with strong volume.${status?.telegram?' Alerts also go to your Telegram.':''}${demo?' The preview has no alerts.':''}</p></div>`;
+  return a.map(x=>`<div class="alert"><p><b>${esc(x.type)} · ${esc(x.symbol)}</b> at ₹${num(x.ltp)} · ${esc((x.time_ist||'').replace('T',' '))} IST</p><p class="msg">${esc(String(x.message||'').split(' | ').join('\n'))}</p>${x.outcome?`<p>Outcome so far: <b>${esc(x.outcome)}</b></p>`:''}</div>`).join('');
+}
+function render(force){
+  header();notice();tabs();
+  $('intro').textContent=INTRO[view]||'';
+  if(snap?.disclaimer)$('disc').textContent=snap.disclaimer;
+  if(!force&&view==='S'&&['scap','sreset','sreset2'].includes(document.activeElement?.id))return;   // don't redraw under the person's thumb
+  let h='';
+  if(view==='K')h=boardView();
+  else if(view==='X')h=btView();
+  else if(view==='M')h=market();
+  else if(view==='L')h=alertsView();
+  else if(view==='S')h=simView();
+  else if(snap){
+    let rows=view==='T'?snap.stocks.filter(s=>s.top).sort((a,b)=>(b.score||0)-(a.score||0)):snap.stocks.filter(s=>s.lists.includes(view));
+    if(view==='B')rows=rows.slice().sort((a,b)=>(distOf(a)??99)-(distOf(b)??99));
+    h=rows.length?`<div class="grid">${rows.map(card).join('')}</div>`:`<div class="note"><p>None in this scan.</p></div>`;
+  }
+  $('list').innerHTML=h;
+}
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button,a');if(!b)return;
+  if(b.dataset.buy){openBuy(b.dataset.buy);return;}
+  if(b.dataset.close!=null){const i=+b.dataset.close,p=sim.pos[i];if(p){closePos(i,p.qty,priceNow(p.sym)?.p??p.entry,'sold by you');render(true);}return;}
+  if(b.id==='sreset'){$('sconf').innerHTML='<button class="btn red" id="sreset2">Yes, clear all practice trades</button>';return;}
+  if(b.id==='sreset2'){const v=Math.max(10000,+$('scap').value||500000);sim={start:v,cash:v,pos:[],hist:[]};saveSim();render(true);return;}
+  if(b.id==='btrun'){const r=await api('/api/backtest',{method:'POST'});$('btmsg').textContent=r.message;btAsked=false;bt=bt;return;}
+  if(b.id==='rescan'){const r=await api('/api/rescan',{method:'POST'});$('msg').textContent=r.message;return;}
+  if(b.id==='tok'){$('msg').textContent='Checking…';const r=await api('/api/check-token',{method:'POST'});$('msg').textContent=r.message;return;}
+  if(b.id==='rep'){e.preventDefault();const r=await fetch('/report',{headers:{'X-App-Password':pw}});const t=await r.text();location.href=URL.createObjectURL(new Blob([t],{type:'text/html'}));}
+});
+async function poll(){
+  clearTimeout(timer);
+  try{
+    const r=await api('/api/live');live=r.live;status=r.status;
+    if(btWasRunning&&!status.backtest_running){btAsked=false;}btWasRunning=!!status.backtest_running;
+    if(status.snapshot_version!==ver){const s=await api('/api/snapshot');snap=s.snapshot;ver=s.version;}
+    simCheck();if($('modal').hidden)render();else updBuy();
+  }catch(e){if(e.message!=='password')$('fresh').textContent='Connection problem – retrying';}
+  const fast=live?.market_open&&document.visibilityState==='visible';
+  timer=setTimeout(poll,staticMode?60000:fast?10000:(snap?60000:15000));
+}
+document.addEventListener('visibilitychange',()=>{if(!demo&&document.visibilityState==='visible')poll();});
+async function boot(){
+  if($('sample').textContent.trim()){startDemo();return;}   // the claude.ai preview copy carries sample data
+  try{const r=await fetch('data/live.json?t='+Date.now(),{cache:'no-store'});if(r.ok){await r.json();staticMode=true;poll();return;}}catch(e){}   // GitHub Pages copy: data files refreshed on a schedule
+  let c=null;
+  try{const r=await fetch('/api/config',{headers:{'X-App-Password':pw}});c=await r.json();}catch(e){}
+  if(!c||typeof c!=='object'){startDemo();return;}
+  if(c.password_required&&!pw){askPassword();return;}
+  poll();
+}
+tabs();boot();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
