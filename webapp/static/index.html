@@ -225,17 +225,18 @@ function simCheck(){
     if(live.now_ist&&q.time&&q.time.slice(0,10)!==live.now_ist.slice(0,10))continue;   // only today's prices move a position
     const px=q.ltp;
     if(px<=p.stop){closePos(i,p.qty,px,p.half?'stop at entry after Target 1':'stop-loss hit');continue;}
-    if(px>=p.t2){closePos(i,p.qty,px,'Target 2 hit');continue;}
+    if(px>=p.t2){closePos(i,p.qty,px,p.t1===p.t2?'Target hit':'Target 2 hit');continue;}
     if(!p.half&&px>=p.t1){const h=Math.floor(p.qty/2);p.half=true;p.stop=p.entry;if(h>0)closePos(i,h,px,'Target 1 hit: sold half, stop moved to entry');else saveSim();}
   }
 }
 let buying=null,btWasRunning=false;
 function openBuy(sym){
   const s=snap.stocks.find(x=>x.symbol===sym),pn=priceNow(sym);if(!s||!pn)return;
-  const p=pn.p,pl=s.plan;
+  const p=pn.p,pl=s.pb?null:s.plan;
   const stop=pl?.stop&&pl.stop<p?pl.stop:+(p-2*(s.atr||p*0.03)).toFixed(2);
   const risk=Math.max(0.01,p-stop);
-  const t1=pl?.t1&&pl.t1>p?pl.t1:+(p+2*risk).toFixed(2),t2=pl?.t2&&pl.t2>t1?pl.t2:+(p+3*risk).toFixed(2);
+  let t1=pl?.t1&&pl.t1>p?pl.t1:+(p+2*risk).toFixed(2),t2=pl?.t2&&pl.t2>t1?pl.t2:+(p+3*risk).toFixed(2);
+  if(s.pb){t1=+(p+3*risk).toFixed(2);t2=t1;}   // pullback rules: one target at 3x the risk
   const qty=Math.max(1,Math.min(Math.floor(equity()*0.01/risk),Math.floor(sim.cash/(p*(1+COST)))));
   buying=sym;$('mtitle').textContent='Practice buy · '+sym;
   $('bqty').value=qty;$('bstop').value=stop;$('bt1').value=t1;$('bt2').value=t2;
@@ -303,10 +304,10 @@ const WHY={STOPPED:'Stop-loss hit',T2:'Target 2 hit',STOP_AFTER_T1:'Target 1 hit
 function bcard(it){
   const q=live?.rows?.[it.symbol],sc=snap?.stocks?.find(s=>s.symbol===it.symbol),px=q?.ltp??it.last??it.exit??sc?.close,closed=it.exit!=null;
   let right='',mid='';
-  if(it.status==='WATCHING'){const d=px?(it.trigger/px-1)*100:null;right=px?`₹${num(px)}`:'';mid=`${d!=null?esc(d.toFixed(1))+'% below entry trigger':'waiting for a price'} · score ${num(it.score,0)}${it.plan_ok?'':' · watch-only levels'}`;}
+  if(it.status==='WATCHING'){const d=px?(it.trigger/px-1)*100:null;right=px?`₹${num(px)}`:'';mid=`${d!=null?(d<=0?'above the trigger':esc(d.toFixed(1))+'% below entry trigger'):'waiting for a price'}${it.rules==='v2'?' · pullback buy for '+esc(dmy(it.added))+"'s next session"+(it.too_high?' · opened above the no-chase price, skipped':''):' · score '+num(it.score,0)+(it.plan_ok?'':' · watch-only levels')}`;}
   else if(!closed){const r=px&&it.risk?(px-it.entry)/it.risk:null;right=`₹${num(px)} <span class="${pc(px-it.entry)}">${esc(pct((px/it.entry-1)*100,2))}</span>`;mid=`Entered ₹${num(it.entry)} ${esc(dmy(it.entry_time))} ${esc(hm(it.entry_time).slice(0,5))} · ${r!=null?esc((r>0?'+':'')+r.toFixed(2))+'R now':''}${it.late?' · entered late (extended)':''}`;}
-  else{right=`<span class="${pc(it.r)}">${esc((it.r>0?'+':'')+num(it.r,2))}R</span>`;mid=`${esc(WHY[it.status]||it.status)} · ₹${num(it.entry)} → ₹${num(it.exit)} (${esc(pct(it.ret_pct,2))}) · ${esc(dmy(it.exit_time))}`;}
-  return `<div class="bc"><div class="r1"><b class="s">${esc(it.symbol)}</b><span>${right}</span></div><div class="lv">${mid}</div><div class="lv">Entry ₹${num(it.trigger)} · Stop ₹${num(it.stop)} · T1 ₹${num(it.t1)} · T2 ₹${num(it.t2)}</div></div>`;
+  else{right=`<span class="${pc(it.r)}">${esc((it.r>0?'+':'')+num(it.r,2))}R</span>`;mid=`${esc(it.rules==='v2'&&it.status==='T2'?'Target hit':WHY[it.status]||it.status)} · ₹${num(it.entry)} → ₹${num(it.exit)} (${esc(pct(it.ret_pct,2))}) · ${esc(dmy(it.exit_time))}`;}
+  return `<div class="bc"><div class="r1"><b class="s">${esc(it.symbol)}</b><span>${right}</span></div><div class="lv">${mid}</div><div class="lv">${it.rules==='v2'?`Trigger ₹${num(it.trigger)} · Stop ₹${num(it.stop)} · Target ₹${num(it.t1)}${it.status==='WATCHING'&&it.chase_max?' · no chase above ₹'+num(it.chase_max):''}`:`Entry ₹${num(it.trigger)} · Stop ₹${num(it.stop)} · T1 ₹${num(it.t1)} · T2 ₹${num(it.t2)}`}</div></div>`;
 }
 function boardView(){
   const B=live?.board||{items:[],closed:[],summary:{}},S=B.summary||{},items=B.items||[],cl=B.closed||[];
@@ -315,11 +316,11 @@ function boardView(){
     ['t','Target hit',[...items.filter(i=>i.status==='TARGET'),...cl.filter(c=>c.status==='T2'||c.status==='STOP_AFTER_T1')]],
     ['x','Stop-loss hit',cl.filter(c=>c.status==='STOPPED')],['x','Expired',cl.filter(c=>c.status==='EXPIRED')]];
   let h=`<div class="bar"><div class="kpi"><span>Watching</span><b>${esc(S.watching??0)}</b><small>waiting for entry</small></div>
-<div class="kpi"><span>Entered</span><b>${esc((S.entered??0)+(S.target_open??0))}</b><small>${esc(S.target_open??0)} past Target 1</small></div>
+<div class="kpi"><span>Entered</span><b>${esc((S.entered??0)+(S.target_open??0))}</b><small>${S.target_open?esc(S.target_open)+' past Target 1 (old rules)':'open paper trades'}</small></div>
 <div class="kpi"><span>Closed</span><b>${esc(S.closed??0)}</b><small>${S.win_rate_pct!=null?esc(S.win_rate_pct)+'% in profit':'none yet'}</small></div>
 <div class="kpi"><span>Average result</span><b class="${pc(S.avg_r)}">${S.avg_r!=null?esc((S.avg_r>0?'+':'')+S.avg_r)+'R':'–'}</b><small>${S.total_r!=null?'total '+esc(S.total_r)+'R':'1R = the planned risk'}</small></div></div>`;
   h+=`<div class="bins">${bins.map(([c,l,a])=>`<section class="bin ${c}"><h3>${l}<span>${a.length}</span></h3>${a.length?a.map(bcard).join(''):'<p class="empty">None yet</p>'}</section>`).join('')}</div>`;
-  h+=`<p class="intro" style="margin-top:12px">${demo?'Sample stocks with simulated prices, so you can watch them move between bins.':'Moves are checked about every 30 seconds while the market is open, using '+esc(live?.source||'the latest prices')+'. Entries use the price the site saw at that moment.'} Target 1 moves the stop to the entry price; Target 2 closes the trade.</p>`;
+  h+=`<p class="intro" style="margin-top:12px">${demo?'Sample stocks with simulated prices, so you can watch them move between bins.':'Moves are checked about every 30 seconds while the market is open, using '+esc(live?.source||'the latest prices')+'. Entries use the price the site saw at that moment.'} Pullback buys have one target at 3× the risk and are closed after 20 sessions if neither the target nor the stop is reached.</p>`;
   return h;
 }
 
@@ -337,9 +338,13 @@ function btView(){
   const run=demo||staticMode?'':`<div class="actions"><button class="btn pri" id="btrun">${status?.backtest_running?'Backtest running…':'Run the backtest again'}</button><span class="na" id="btmsg"></span></div>`;
   if(!bt)return `<div class="note"><h2>Backtest</h2><p>${status?.backtest_running?'The backtest is running on your saved history. It takes a few minutes.':demo?'Loading…':'No backtest yet. It runs on the price history the scanner has downloaded (about a year).'}</p></div>${run}`;
   const o=bt.overall||{};
-  let h=`<div class="note"><h2>Backtest ${esc(dmy(bt.start))} ${esc(String(bt.start||'').slice(0,4))} to ${esc(dmy(bt.end))} ${esc(String(bt.end||'').slice(0,4))}</h2><p>${demo?'<b>Sample data:</b> made-up stocks, so these numbers say nothing about real markets. ':''}Same score and breakout rules on past end-of-day data: buy at the next day's open, exit at the stop, at Target 1, or after 20 days. Costs of 0.25% a round trip are taken off.</p></div>`;
+  const v2=!!bt.split;
+  let h=`<div class="note"><h2>Backtest ${esc(dmy(bt.start))} ${esc(String(bt.start||'').slice(0,4))} to ${esc(dmy(bt.end))} ${esc(String(bt.end||'').slice(0,4))}${v2?' · '+esc(bt.rules||''):''}</h2><p>${demo?'<b>Sample data:</b> made-up stocks, so these numbers say nothing about real markets. ':''}${v2?'Pullback rules on past end-of-day data: buy when the price crosses the setup day\'s high in the next session (not if it opens more than 0.5 ATR above), stop 2 ATR below the entry, one target at 3× the risk, out after 20 sessions. Costs of 0.25% a round trip are taken off.':'Same score and breakout rules on past end-of-day data: buy at the next day\'s open, exit at the stop, at Target 1, or after 20 days. Costs of 0.25% a round trip are taken off.'}</p></div>`;
+  if(v2){const sp=bt.split||{},od=bt.old?.split||{},cell=a=>`${esc(a?.closed??0)} finished · <b class="${pc(a?.avg_r)}">${a?.closed?esc((a.avg_r>0?'+':'')+num(a.avg_r,2))+'R':'–'}</b>${a?.closed?' · '+esc(num(a.win_rate_pct,0))+'% in profit':''}`,row=(l,a,b)=>`<tr><td>${l}</td><td>${cell(a)}</td><td>${cell(b)}</td></tr>`;
+    h+=`<h3>New rules vs old rules (average result per finished trade)</h3><div class="scroll"><table class="stack"><thead><tr><th>Period</th><th>New pullback rules</th><th>Old breakout rules</th></tr></thead><tbody>${row('Design months (to '+esc(dmy(bt.designed_until))+')',sp.design,od.design)}${row('Untouched test months (after '+esc(dmy(bt.designed_until))+')',sp.test,od.test)}${row('Whole period',bt.overall,bt.old?.overall)}</tbody></table></div>
+<p class="intro">The new rules were chosen using only the design months. The test months were kept aside and checked once, so they show how the rules do on data they never saw. ${sp.test_open?esc(sp.test_open)+' test trades are still open and not counted above'+(sp.test_open_avg_r!=null?' (they are '+esc((sp.test_open_avg_r>0?'+':'')+num(sp.test_open_avg_r,2))+'R on paper at the last close)':'')+'.':''} 1R is the money you planned to risk on one trade.</p>`;}
   h+=`<div class="bar"><div class="kpi"><span>Trades</span><b>${esc(o.trades??0)}</b><small>${esc(o.closed??0)} closed</small></div>
-<div class="kpi"><span>In profit</span><b>${esc(num(o.win_rate_pct,1))}%</b><small>${esc(num(o.target_pct,0))}% hit Target 1</small></div>
+<div class="kpi"><span>In profit</span><b>${esc(num(o.win_rate_pct,1))}%</b><small>${esc(num(o.target_pct,0))}% hit the target</small></div>
 <div class="kpi"><span>Average result</span><b class="${pc(o.avg_r)}">${esc((o.avg_r>0?'+':'')+num(o.avg_r,2))}R</b><small>profit factor ${esc(num(o.profit_factor,2))}</small></div>
 <div class="kpi"><span>Worst drawdown</span><b class="neg">${esc(num(o.max_drawdown_r,1))}R</b><small>${esc(num(o.stopped_pct,0))}% stopped out</small></div></div>`;
   h+=`<h3>Result over time</h3>${curveSvg(bt.curve)}`;
@@ -352,21 +357,22 @@ function btView(){
 }
 
 /* ---------------- views ---------------- */
-const VIEWS=[['K','Trade board'],['C','Breakouts'],['B','Near trigger'],['A','Institutional'],['T','Top scores'],['S','Simulator'],['X','Backtest'],['L','Alerts'],['M','Market']];
-const INTRO={C:'Closed above the 50-day high on 1.5x+ volume with a strong close (end-of-day). The price shows whether it is holding.',
+const VIEWS=[['K','Trade board'],['P','Pullback buys'],['C','Breakouts (old)'],['B','Near trigger'],['A','Institutional'],['T','Top scores'],['S','Simulator'],['X','Backtest'],['L','Alerts'],['M','Market']];
+const INTRO={P:'Strong stocks that dipped to their 20-day average in a RISK-ON market. Buy only if the price goes above the trigger in the next session, and not above the no-chase price. These are the rules the trade board follows.',
+C:'Old breakout rules: closed above the 50-day high on 1.5x+ volume. Kept for reference only, because these rules lost money in the backtest (see the Backtest tab).',
 B:'Score 55+ and within 8% under resistance, sorted by how close the price is to the breakout trigger.',
 A:'Confirmed exchange disclosures: bulk/block deals by fund, insurer or FPI names, promoter buying, holding increases.',
 T:'Highest Smart Money Scores from the last end-of-day scan, traps and distribution left out.',
-K:'Every shortlisted stock moves on its own: Watching until the price crosses its entry trigger, then Entered, then Target hit or Stop-loss hit. Paper tracking of the scanner\'s signals, never real orders.',X:'',S:'',L:'Breakout alerts during market hours, newest first.',M:''};
+K:'Each evening\'s pullback buys move on their own: Watching for one session until the price crosses the trigger, then Entered, then Target hit or Stop-loss hit. Paper tracking of the scanner\'s signals, never real orders.',X:'',S:'',L:'Trade board alerts during market hours, newest first: pullback buys entered, targets and stop-losses.',M:''};
 function tabs(){
-  const bs=live?.board?.summary||{};const c=snap?.counts||{},n={K:(bs.entered||0)+(bs.target_open||0)||'',C:c.C,B:c.B,A:c.A,T:snap?snap.stocks.filter(s=>s.top).length:'',S:sim.pos.length||'',L:status?.alerts?.length||''};
+  const bs=live?.board?.summary||{};const c=snap?.counts||{},n={K:(bs.entered||0)+(bs.target_open||0)||'',P:c.P,C:c.C,B:c.B,A:c.A,T:snap?snap.stocks.filter(s=>s.top).length:'',S:sim.pos.length||'',L:status?.alerts?.length||''};
   $('tabs').innerHTML=VIEWS.map(([k,l])=>`<button data-v="${k}" aria-pressed="${view===k}">${l}${n[k]!==undefined&&n[k]!==''?`<span>${esc(n[k])}</span>`:''}</button>`).join('');
 }
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;store.set('smview',view);render(true);});
 
 function header(){
   const L=live||{},open=L.market_open,reg=L.regime_now||snap?.regime||'–';
-  if(snap){const c=snap.counts;$('headline').textContent=`${c.C} breakout${c.C===1?'':'s'}, ${c.B} near trigger · ${reg}`;}
+  if(snap){const c=snap.counts,p=c.P??0;$('headline').textContent=`${p} pullback buy${p===1?'':'s'} for the next session · ${reg}`;}
   const t=L.now_ist?hm(L.now_ist):'';
   $('fresh').innerHTML=demo?`Sample data · scan of ${esc(dmy(snap?.eod_date))} · prices simulated every 3 s`:
     `Prices: ${open?'market open':'market closed, last trade'} · ${esc(L.source||'')}${t?' · updated '+t+' IST':''}${staticMode?' · refreshes about every 15 min in market hours':''}<br>Scores: end-of-day ${snap?esc(dmy(snap.eod_date)):'–'} · ${snap?esc(snap.price_source):''}`;
@@ -385,7 +391,7 @@ function notice(){
   $('notice').innerHTML=h;
 }
 const liveOf=s=>live?.rows?.[s.symbol]||null;
-const trigOf=s=>s.trigger_live||s.plan?.trigger||null;
+const trigOf=s=>s.pb?.trigger||s.trigger_live||s.plan?.trigger||null;
 function distOf(s){const q=liveOf(s),t=trigOf(s),p=q?.ltp??s.close;return t&&p?(t/p-1)*100:null}
 function vtag(v){const m={'STRONG ACCUMULATION':'go','EARLY ACCUMULATION':'tr','DISTRIBUTION':'bad','OPERATOR TRAP':'bad'};return `<span class="tag ${m[v]||'no'}">${esc(v||'')}</span>`}
 function ring(score){const C=2*Math.PI*25,v=Math.max(0,Math.min(100,score||0)),col=v>=70?'var(--green)':v>=55?'var(--blue)':'var(--amber)';
@@ -397,7 +403,11 @@ function card(s){
     lab=demo?'simulated '+hm(q.time):(today&&live.market_open?'':'last trade ')+(today?hm(q.time):dmy(q.time)+' '+hm(q.time).slice(0,5))+' · '+String(q.source||'').replace(' (may be delayed)','');}
   else{price=s.close;chg=s.chg_pct;lab='end-of-day close '+dmy(snap.eod_date);}
   const near=d==null?0:Math.max(0,Math.min(100,100-d*12));
-  const plan=s.plan?`<div class="plan"><h3>Trade plan <b>${esc(snap.risk_pct)}% risk</b></h3><div class="pg">
+  const plan=s.pb?`<div class="plan"><h3>Pullback buy plan <b>${esc(snap.risk_pct)}% risk</b></h3><div class="pg">
+<div><span>Buy above</span><b>₹${num(s.pb.trigger)}</b></div><div><span>Don\'t chase above</span><b>₹${num(s.pb.chase_max)}</b></div>
+<div class="stop"><span>Stop-loss</span><b>₹${num(s.pb.stop)}</b></div><div class="tgt"><span>Target (3x risk)</span><b>₹${num(s.pb.t1)}</b></div>
+<div><span>Quantity</span><b>${esc(s.pb.qty??'–')} shares</b></div><div><span>Max hold</span><b>20 sessions</b></div></div>
+<p>For the session after ${esc(dmy(snap.eod_date))} only. If it doesn\'t trigger, the setup is dropped. Stop and target move with your actual entry: stop = entry − 2 ATR, target = entry + 3× that risk. You decide and place any real order yourself.</p></div>`:s.plan?`<div class="plan"><h3>Trade plan <b>${esc(snap.risk_pct)}% risk</b></h3><div class="pg">
 <div><span>Entry zone</span><b>₹${num(s.plan.entry_zone?.[0])} – ${num(s.plan.entry_zone?.[1])}</b></div><div class="stop"><span>Stop-loss</span><b>₹${num(s.plan.stop)}</b></div>
 <div class="tgt"><span>Target 1</span><b>₹${num(s.plan.t1)}</b></div><div class="tgt"><span>Target 2</span><b>₹${num(s.plan.t2)}</b></div>
 <div><span>Quantity</span><b>${esc(s.plan.qty??'–')} shares</b></div><div><span>Reward:risk</span><b>1:${esc(num(s.plan.rr,1))}</b></div></div>
@@ -444,7 +454,7 @@ function market(){
 }
 function alertsView(){
   const a=status?.alerts||[];
-  if(!a.length)return `<div class="note"><p>No alerts yet. During market hours (9:15 AM – 3:30 PM) the scanner watches the list and alerts on breakouts with strong volume.${status?.telegram?' Alerts also go to your Telegram.':''}${demo?' The preview has no alerts.':''}</p></div>`;
+  if(!a.length)return `<div class="note"><p>No alerts yet. During market hours (9:15 AM – 3:30 PM) you get an alert when a pullback buy crosses its trigger, hits its target or hits its stop-loss.${status?.telegram?' Alerts also go to your Telegram.':''}${demo?' The preview has no alerts.':''}</p></div>`;
   return a.map(x=>`<div class="alert"><p><b>${esc(x.type)} · ${esc(x.symbol)}</b> at ₹${num(x.ltp)} · ${esc((x.time_ist||'').replace('T',' '))} IST</p><p class="msg">${esc(String(x.message||'').split(' | ').join('\n'))}</p>${x.outcome?`<p>Outcome so far: <b>${esc(x.outcome)}</b></p>`:''}</div>`).join('');
 }
 function render(force){
@@ -460,8 +470,9 @@ function render(force){
   else if(view==='S')h=simView();
   else if(snap){
     let rows=view==='T'?snap.stocks.filter(s=>s.top).sort((a,b)=>(b.score||0)-(a.score||0)):snap.stocks.filter(s=>s.lists.includes(view));
-    if(view==='B')rows=rows.slice().sort((a,b)=>(distOf(a)??99)-(distOf(b)??99));
-    h=rows.length?`<div class="grid">${rows.map(card).join('')}</div>`:`<div class="note"><p>None in this scan.</p></div>`;
+    if(view==='B'||view==='P')rows=rows.slice().sort((a,b)=>(distOf(a)??99)-(distOf(b)??99));
+    const none=view==='P'&&snap.regime!=='RISK-ON'?`The market was ${esc(snap.regime)} on ${esc(dmy(snap.eod_date))}, so the rules sit out until it is RISK-ON again. That is on purpose: in the backtest, buying in weak markets lost the most.`:'None in this scan.';
+    h=rows.length?`<div class="grid">${rows.map(card).join('')}</div>`:`<div class="note"><p>${none}</p></div>`;
   }
   $('list').innerHTML=h;
 }

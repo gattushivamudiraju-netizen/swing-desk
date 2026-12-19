@@ -299,7 +299,7 @@ class Engine:
             snap = build_snapshot(s, res, st)
             prev = (self.snapshot or {}).get("eod_date")
             self._save_snapshot(snap)
-            self.note(f"Scan done for {res['as_of']:%d-%b-%Y}: {len(res['C'])} breakouts, "
+            self.note(f"Scan done for {res['as_of']:%d-%b-%Y}: {len(res.get('P', []))} pullback buys, {len(res['C'])} breakouts, "
                       f"{len(res['B'])} near breakout, {len(res['A'])} with institutional disclosures")
             if prev != snap["eod_date"]:
                 self._send_summary(snap)
@@ -424,10 +424,28 @@ class Engine:
                 B.save(self.board_path, self.board)
             for m in moved:
                 self.note("Trade board: " + m)
+            if moved:
+                self._log_board_alerts(moved, rows, now)
             return moved
         except Exception as exc:  # noqa: BLE001
             log.warning("board update failed: %s", exc)
             return []
+
+    def _log_board_alerts(self, moved: list[str], rows: dict, now: datetime) -> None:
+        """Board moves (pullback buy entered, target, stop) go into the Alerts tab."""
+        from smart_money.alerts import Alerter
+        kinds = [("not entering", "TOO HIGH, NOT ENTERED"), ("entered", "PULLBACK BUY ENTERED"),
+                 ("stop-loss", "STOP-LOSS HIT"), ("target", "TARGET HIT"), ("expired", "EXPIRED")]
+        try:
+            al = Alerter(self.settings())
+            for m in moved:
+                sym = m.split(" ", 1)[0]
+                kind = next((k for w, k in kinds if w in m.lower()), "BOARD")
+                al._append({"alert_id": f"{now:%Y%m%d}-{sym}-{kind}", "time_ist": now.isoformat(timespec="seconds"),
+                            "date": str(now.date()), "symbol": sym, "type": kind,
+                            "ltp": (rows.get(sym) or {}).get("ltp"), "message": m, "data_source": rows.get(sym, {}).get("source")})
+        except Exception as exc:  # noqa: BLE001
+            log.warning("could not log board alerts: %s", exc)
 
     def _quotes_for(self, syms: list[str], now: datetime) -> dict:
         """Prices for board stocks that the watchlist feed doesn't cover (earlier days' entries)."""
@@ -459,10 +477,10 @@ class Engine:
         return True
 
     def _run_backtest(self) -> None:
-        from smart_money.backtest import run_backtest
+        from smart_money.backtest import run_backtest_v2
         try:
             self.note("Backtest started on the cached history")
-            res = run_backtest(self.settings())
+            res = run_backtest_v2(self.settings())
             out = backtest_json(res)
             tmp = self.backtest_path.with_suffix(".tmp")
             tmp.write_text(json.dumps(out, default=str), encoding="utf-8")
@@ -721,8 +739,11 @@ class Engine:
             return
         def names(k):
             return ", ".join(x["symbol"] for x in snap["stocks"] if k in x["lists"])[:300] or "none"
+        pb = [x for x in snap["stocks"] if x.get("pb")]
+        pbl = "\n".join(f"{x['symbol']}: buy above {x['pb']['trigger']}, stop {x['pb']['stop']}, target {x['pb']['t1']}"
+                        for x in pb[:12]) or ("none (market is not RISK-ON)" if snap["regime"] != "RISK-ON" else "none")
         self._send(f"Evening scan {snap['eod_date']} (end-of-day data) | market {snap['regime']}\n"
-                   f"Breakouts: {names('C')}\nNear breakout: {names('B')}\nInstitutional: {names('A')}\n"
+                   f"Pullback buys for the next session (rules v2):\n{pbl}\n"
                    "Research only - you decide and place any order yourself.")
 
 
@@ -733,9 +754,11 @@ def build_snapshot(s, res: dict, fetch_status: dict) -> dict:
     wp = s.data_dir / "watchlist_latest.json"
     if wp.exists():
         wl = {x["symbol"]: x for x in json.loads(wp.read_text()).get("stocks", [])}
-    lists = {k: list(res[k]["symbol"].head(40)) for k in "ABC"}
+    lists = {k: list(res[k]["symbol"].head(40)) for k in "ABCP" if k in res}
+    lists.setdefault("P", [])
+    pb_plans = {r["symbol"]: r["pb_plan"] for _, r in res["P"].iterrows()} if "P" in res and len(res["P"]) else {}
     top = list(sc[~sc["excluded"]].sort_values("score", ascending=False)["symbol"].head(40))
-    pick = list(dict.fromkeys(lists["C"] + lists["B"] + lists["A"] + top))
+    pick = list(dict.fromkeys(lists["P"] + lists["C"] + lists["B"] + lists["A"] + top))
     stocks = []
     by_sym = sc.set_index("symbol", drop=False)
     for sym in pick:
@@ -744,8 +767,11 @@ def build_snapshot(s, res: dict, fetch_status: dict) -> dict:
         r = by_sym.loc[sym]
         if isinstance(r, pd.DataFrame):
             r = r.iloc[0]
-        stocks.append(stock_json(r, res, wl.get(sym), [k for k in "ABC" if sym in lists[k]], sym in top,
-                                 float(s["scan"]["plan_min_score"])))
+        sj = stock_json(r, res, wl.get(sym), [k for k in "ABCP" if sym in lists[k]], sym in top,
+                        float(s["scan"]["plan_min_score"]))
+        if sym in pb_plans:
+            sj["pb"] = _pb_json(pb_plans[sym], s)
+        stocks.append(sj)
     reg = res.get("regime")
     sectors = []
     st = res.get("sectors")
@@ -764,7 +790,8 @@ def build_snapshot(s, res: dict, fetch_status: dict) -> dict:
                           "breadth_pct": reg.get("breadth_pct")} if reg is not None else None,
         "universe": (res.get("info") or {}).get("universe"),
         "scored_count": int(len(sc)),
-        "counts": {k: int(len(res[k])) for k in "ABC"},
+        "counts": {k: int(len(res[k])) for k in "ABCP" if k in res},
+        "rules": {"name": pullback_rules_name(), "designed_until": pullback_designed_until()},
         "price_source": fetch_status.get("price_source", "NSE archives"),
         "data": {
             "delivery": bool(sc["deliv_pct"].notna().any()) if "deliv_pct" in sc else False,
@@ -785,6 +812,27 @@ def build_snapshot(s, res: dict, fetch_status: dict) -> dict:
                    "flags": list(r["red_flags"])[:3]} for _, r in avoid.head(15).iterrows()],
         "disclaimer": DISCLAIMER,
     })
+
+
+def pullback_rules_name() -> str:
+    from smart_money.pullback import NAME
+    return NAME
+
+
+def pullback_designed_until() -> str:
+    from smart_money.pullback import DESIGNED_UNTIL
+    return DESIGNED_UNTIL
+
+
+def _pb_json(p: dict, s) -> dict:
+    import math
+    capital = float(s["general"]["capital"])
+    risk_amt = capital * float(s["general"]["risk_per_trade_pct"]) / 100
+    risk = p["trigger"] - p["stop"]
+    qty = math.floor(risk_amt / risk) if risk > 0 else 0
+    qty = max(0, min(qty, math.floor(capital * float(s["general"]["max_position_pct"]) / 100 / p["trigger"])))
+    return {**{k: p[k] for k in ("trigger", "stop", "t1", "chase_max", "risk_pct", "rr")}, "qty": qty,
+            "risk_amount": round(qty * risk, 0)}
 
 
 def stock_json(r: pd.Series, res: dict, live_item: dict | None, lists: list[str], top: bool,
@@ -860,7 +908,8 @@ def backtest_json(res: dict) -> dict:
                   "by_bucket": res.get("by_bucket"), "by_regime": res.get("by_regime"), "plan_min": res.get("plan_min"),
                   "baseline_fwd10_pct": res.get("baseline_fwd10_pct"), "universe": (res.get("info") or {}).get("universe"),
                   "deals_history_days": res.get("deals_history_days"), "curve": curve, "trades": trades,
-                  "made_ist": now_ist().isoformat(timespec="seconds")})
+                  "rules": res.get("rules"), "designed_until": res.get("designed_until"), "split": res.get("split"),
+                  "old": res.get("old"), "made_ist": now_ist().isoformat(timespec="seconds")})
 
 
 def liquid_universe_from_upstox(c, n: int = 500) -> list[str]:

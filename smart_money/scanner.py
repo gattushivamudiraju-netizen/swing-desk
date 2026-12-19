@@ -6,7 +6,7 @@ import logging
 import numpy as np
 import pandas as pd
 
-from . import levels, scoring
+from . import levels, pullback, scoring
 from .config import Settings
 from .data import load_extras, load_fo_panel, load_index_panel, load_price_panel, load_universe
 from .features import add_features, add_fo_features, market_regime
@@ -60,6 +60,7 @@ def compute(settings: Settings, max_days: int | None = 320):
     panel, fo, nifty, info = prepare_panel(settings, max_days)
     feat = add_features(panel, nifty, settings["scan"])
     feat = add_fo_features(feat, fo if fo is not None and not fo.empty else None)
+    feat = pullback.add_columns(feat)
     regime = market_regime(feat, nifty)
     return feat, regime, nifty, info
 
@@ -117,9 +118,15 @@ def run_scan(settings: Settings, as_of: str | None = None, feat=None, regime=Non
     wl_c = scored[ok & not_ext & scored["breakout"] & (scored["rvol"] >= 1.5) & (scored["clv"] >= 0.6)
                   & scored["plan_ok"]].sort_values("score", ascending=False)
 
+    # pullback buys (rules v2): the setup is checked on all stocks with enough history, liquid ones only
+    wl_p = scored[pullback.setup_mask(scored, regime_label)].copy()
+    if not wl_p.empty:
+        pp = [pullback.plan(r["high"], r["atr14"]) for _, r in wl_p.iterrows()]
+        wl_p["pb_plan"] = pp
+        wl_p = wl_p[[x["ok"] for x in pp]].sort_values("rs60", ascending=False)
     sectors = sector_table(feat, d)
     result = {
-        "as_of": d, "scored": scored, "A": wl_a, "B": wl_b, "C": wl_c, "evidence": evidence,
+        "as_of": d, "scored": scored, "A": wl_a, "B": wl_b, "C": wl_c, "P": wl_p, "evidence": evidence,
         "regime": reg, "regime_label": regime_label, "sectors": sectors, "illiquid": illiquid,
         "extras": extras, "info": info or {}, "generated_ist": now_ist(),
         "seconds": (pd.Timestamp.now() - t0).total_seconds(),

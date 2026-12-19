@@ -53,8 +53,8 @@ def main(argv: list[str]) -> int:
         moved = eng.update_board()
         if moved and market_open_now(now):
             eng._send("Trade board update (paper tracking, not orders):\n" + "\n".join(moved[:10]))
-        if market_open_now(now):
-            run_alerts(eng)
+        # Since rules v2 the alerts are the trade board's moves (pullback buy entered, target, stop),
+        # logged by update_board. The old breakout alerts are off: those rules lost money in the backtest.
 
     write_site(eng)
     return 0

@@ -11,6 +11,30 @@ and a backtest of the same rules on past data.
 > or why. A high score can still fail. This site only shows alerts and paper tracking; it never
 > places orders.
 
+## Trading rules v2: pullback buys (December 2026)
+
+The first rules bought breakouts (close above the 50-day high on strong volume). On real NSE
+data from February to December 2026 they lost about 0.2R per trade, so the trade board now
+follows pullback rules instead (`smart_money/pullback.py`):
+
+* **Setup after the close:** a 50-day breakout in the last 20 sessions, price above a rising
+  50-day average, stronger than the Nifty over 60 sessions, today's low within 1% of the
+  20-day EMA, and the market RISK-ON.
+* **Next session:** buy only above the setup day's high + 0.2%, not if it opens more than
+  0.5 ATR above that. Stop = entry - 2 ATR; one target at 3x the risk; out after 20 sessions.
+
+The rules were picked using February to August 2026 only; September to December was kept
+aside as a test. Average per finished trade (0.25% costs included):
+
+| Period | New pullback rules | Old breakout rules |
+|---|---|---|
+| Feb-Aug 2026 (design) | -0.01R over 420 trades | -0.17R over 237 trades |
+| Sep-Dec 2026 (untouched test) | -0.13R over 20 finished trades (55 still open, +0.38R on paper) | -0.27R over 74 trades |
+
+So the new rules lose much less, but they have **not** shown a profit yet. The old breakout
+list is still shown as "Breakouts (old)" for reference. The Backtest tab updates this table
+every Friday with the newest data.
+
 ## How the website updates
 
 GitHub Actions (`.github/workflows/site.yml`) runs the scanner on GitHub's servers:
@@ -18,7 +42,7 @@ GitHub Actions (`.github/workflows/site.yml`) runs the scanner on GitHub's serve
 | When (IST, weekdays) | What |
 |---|---|
 | 19:10 | Evening scan: NSE end-of-day data (Yahoo history if NSE blocks), scores, watchlists |
-| 09:15, then every 15 min to 15:15 | Latest prices, trade board moves, breakout alerts (Alerts tab, optional Telegram) |
+| 09:15, then every 15 min to 15:15 | Latest prices, trade board moves and their alerts (Alerts tab, optional Telegram) |
 
 GitHub can start scheduled runs some minutes late. Prices come from Yahoo (may be delayed a few
 minutes) until an Upstox token is added. The site is published with GitHub Pages.

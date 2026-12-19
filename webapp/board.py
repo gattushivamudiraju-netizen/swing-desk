@@ -1,5 +1,9 @@
 """Trade board: every shortlisted stock moves through bins on its own as prices arrive.
 
+Since rules v2 (Dec 2026) the shortlist is the evening's pullback buys: each one is watched
+for the next session only, enters when the price crosses its trigger (not if it is already
+above the no-chase price), gets stop = entry - 2 ATR and one target at 3x the risk.
+
   WATCHING  shortlisted by the evening scan, waiting for the price to cross its entry trigger
   ENTERED   price crossed the trigger -> entry recorded at that price, with the plan's stop and targets
   TARGET    Target 1 reached (stop moves to entry for the rest; Target 2 closes it)
@@ -52,11 +56,11 @@ def sync(board: dict, snap: dict, today: date) -> dict:
     items = board.setdefault("items", {})
     short = {}
     for s in snap.get("stocks", []):
-        if not s.get("lists"):
+        pb = s.get("pb")
+        if not pb:
             continue
-        lv = levels_of(s)
-        if lv:
-            short[s["symbol"]] = (s, lv)
+        short[s["symbol"]] = (s, {"trigger": pb["trigger"], "stop": pb["stop"], "t1": pb["t1"], "t2": pb["t1"],
+                                  "chase_max": pb.get("chase_max"), "rules": "v2"})
     for sym in [k for k, v in items.items() if v["status"] == "WATCHING" and k not in short]:
         del items[sym]                       # dropped from the shortlist before it ever triggered
     for sym, (s, lv) in short.items():
@@ -85,9 +89,20 @@ def update(board: dict, prices: dict, now: datetime, max_hold: int = 20, max_cha
         st = it["status"]
         if st == "WATCHING":
             if px >= it["trigger"]:
-                it.update({"status": "ENTERED", "entry": px, "entry_time": t, "risk": round(px - it["stop"], 2),
-                           "late": bool(it.get("atr") and px > it["trigger"] + max_chase_atr * it["atr"])})
-                moved.append(f"{sym} entered at {px:.2f}")
+                if it.get("chase_max") and px > it["chase_max"]:
+                    if not it.get("too_high"):
+                        it["too_high"] = True
+                        moved.append(f"{sym} is already above its no-chase price {it['chase_max']:.2f}, not entering")
+                    continue
+                upd = {"status": "ENTERED", "entry": px, "entry_time": t,
+                       "late": bool(it.get("atr") and px > it["trigger"] + max_chase_atr * it["atr"])}
+                if it.get("rules") == "v2" and it.get("atr"):
+                    stop = round(px - 2 * it["atr"], 2)
+                    upd.update({"stop": stop, "t1": round(px + 3 * (px - stop), 2), "t2": round(px + 3 * (px - stop), 2),
+                                "late": False})
+                upd["risk"] = round(px - upd.get("stop", it["stop"]), 2)
+                it.update(upd)
+                moved.append(f"{sym} entered at {px:.2f} (stop {it['stop']:.2f}, target {it['t1']:.2f})")
             continue
         if st in ("ENTERED", "TARGET"):
             it["high_since"] = max(it.get("high_since") or px, px)
@@ -97,7 +112,7 @@ def update(board: dict, prices: dict, now: datetime, max_hold: int = 20, max_cha
                 moved.append(f"{sym} stop-loss hit at {px:.2f}")
             elif px >= it["t2"]:
                 _close(board, sym, it, px, t, "T2")
-                moved.append(f"{sym} reached Target 2 at {px:.2f}")
+                moved.append(f"{sym} reached its target at {px:.2f}" if it.get("rules") == "v2" else f"{sym} reached Target 2 at {px:.2f}")
             elif st == "ENTERED" and px >= it["t1"]:
                 it.update({"status": "TARGET", "t1_time": t, "t1_price": px})
                 moved.append(f"{sym} reached Target 1 at {px:.2f}")

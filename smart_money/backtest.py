@@ -192,3 +192,43 @@ def write_backtest(settings, res: dict) -> dict:
     mp = folder / "backtest.md"
     mp.write_text("\n".join(L), encoding="utf-8")
     return {"md": mp, "trades": tp}
+
+
+def _split_stats(t: pd.DataFrame, cut: str) -> dict:
+    if t is None or t.empty:
+        return {"design": {"trades": 0}, "test": {"trades": 0}}
+    d = pd.to_datetime(t["signal_date"])
+    test = t[d > pd.Timestamp(cut)]
+    return {"design": stats(t[d <= pd.Timestamp(cut)]), "test": stats(test),
+            "test_open": int(test["outcome"].astype(str).str.startswith("OPEN").sum()) if len(test) else 0,
+            "test_open_avg_r": round(float(test.loc[test["outcome"].astype(str).str.startswith("OPEN"), "r"].mean()), 3)
+            if len(test) and test["outcome"].astype(str).str.startswith("OPEN").any() else None}
+
+
+def run_backtest_v2(settings, start: str | None = None, end: str | None = None) -> dict:
+    """Pullback rules (v2) as the main result, with the old breakout rules on the same days for comparison."""
+    from . import pullback
+    from .data import load_extras
+    t0 = pd.Timestamp.now()
+    feat, regime, nifty, info = compute(settings, max_days=None)
+    extras = load_extras(settings)
+    hist = score_history(settings, feat, extras)
+    first_valid = hist.loc[hist["sma50"].notna(), "date"].min()
+    if start is None and pd.notna(first_valid):
+        start = str((first_valid + pd.Timedelta(days=30)).date())
+    new = pullback.simulate(hist, regime, start, end)
+    old = simulate(settings, hist, regime, start, end)
+    cut = pullback.DESIGNED_UNTIL
+    res = {"trades": new, "overall": stats(new), "info": info, "start": start,
+           "end": end or str(hist["date"].max().date()), "rules": pullback.NAME, "rules_text": pullback.__doc__,
+           "designed_until": cut, "split": _split_stats(new, cut),
+           "old": {"name": "Breakout rules (v1)", "overall": stats(old), "split": _split_stats(old, cut)}}
+    if not new.empty:
+        res["by_bucket"] = {lab: stats(new[(new["score"] >= lo) & (new["score"] < hi)]) for lo, hi, lab in BUCKETS}
+        res["by_regime"] = {k: stats(g) for k, g in new.groupby("regime")}
+    fwd = hist.groupby("symbol")["close"].shift(-10) / hist.groupby("symbol")["open"].shift(-1) - 1
+    mask = (hist["date"] >= pd.Timestamp(start)) if start else slice(None)
+    res["baseline_fwd10_pct"] = round(float(fwd[mask].mean() * 100), 2)
+    res["seconds"] = (pd.Timestamp.now() - t0).total_seconds()
+    res["deals_history_days"] = 0 if extras.get("deals") is None else extras["deals"]["date"].dt.date.nunique()
+    return res
