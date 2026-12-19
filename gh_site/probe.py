@@ -22,14 +22,22 @@ def main():
     c = NSEClient(Path(tempfile.mkdtemp()))
     c.warm_up()
     s = c.session
-    for path in ("/api/chart-databyindex?index=MARICOEQN",
-                 "/api/chart-databyindex?index=MARICOEQN&preopen=false",
-                 "/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolChartData&symbol=MARICOEQN&days=1D",
-                 "/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolChartData&symbol=MARICOEQN&days=5D",
-                 "/api/chart-databyindex?index=NIFTY%2050&indices=true"):
+    base = "/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolChartData&symbol=MARICOEQN&days="
+    paths = [base + d for d in ("1D", "2D", "1W", "5d", "1M", "3D")]
+    paths += ["/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolChartData&symbol=M%26MEQN&days=1D",
+              "/api/NextApi/apiClient/GetQuoteApi?functionName=getIndexChart&index=NIFTY%2050&flag=1D",
+              "/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolChartData&symbol=TCSEQN&days=1D"]
+    for path in paths:
         try:
             time.sleep(1.2)
-            show("NSE " + path, s.get(WEB + path, timeout=20, headers={"Referer": WEB + "/get-quotes/equity?symbol=MARICO"}))
+            r = s.get(WEB + path, timeout=20, headers={"Referer": WEB + "/get-quotes/equity?symbol=MARICO"})
+            show("NSE " + path, r)
+            try:
+                g = r.json().get("grapthData") or []
+                if g:
+                    print(f"   points={len(g)} first={g[0]} last={g[-1]} fields={len(g[0])}")
+            except Exception:  # noqa: BLE001
+                pass
         except Exception as exc:  # noqa: BLE001
             print("== NSE", path, "failed", exc)
     y = YahooClient()
@@ -37,7 +45,7 @@ def main():
         for host in ("query1", "query2"):
             try:
                 time.sleep(1.5)
-                r = y.session.get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}",
+                r = y.s.get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}",
                                   params={"interval": "15m", "range": "5d"}, timeout=20)
                 show(f"Yahoo {host} {sym} 15m", r)
             except Exception as exc:  # noqa: BLE001
