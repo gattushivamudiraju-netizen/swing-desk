@@ -422,7 +422,9 @@ async function drawChart(){
     timeScale:{borderColor:'#2a3a5c',timeVisible:intra,secondsVisible:false,rightOffset:4},crosshair:{mode:0},
     localization:{priceFormatter:p=>'₹'+p.toFixed(2)},handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});
   CS.ch=ch;
-  const cs=ch.addCandlestickSeries({upColor:'#22c55e',downColor:'#f05252',borderVisible:false,wickUpColor:'#22c55e',wickDownColor:'#f05252',priceScaleId:'right'});
+  const lvP=(boardLevels(CS.sym)||CS.d.levels||[]).map(x=>x.price).filter(Boolean);
+  const cs=ch.addCandlestickSeries({upColor:'#22c55e',downColor:'#f05252',borderVisible:false,wickUpColor:'#22c55e',wickDownColor:'#f05252',priceScaleId:'right',
+    autoscaleInfoProvider:orig=>{const r=orig();if(!r||!lvP.length)return r;return {...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...lvP),maxValue:Math.max(r.priceRange.maxValue,...lvP)}};}});
   cs.priceScale().applyOptions({scaleMargins:{top:0.06,bottom:0.24}});
   cs.setData(rows.map(x=>({time:x[0],open:x[1],high:x[2],low:x[3],close:x[4]})));
   const vol=ch.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
