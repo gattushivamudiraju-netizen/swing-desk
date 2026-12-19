@@ -939,10 +939,12 @@ def nse_nifty() -> dict | None:
             if str(row.get("index", "")).upper() == "NIFTY 50" and row.get("last"):
                 ts = js.get("timestamp")
                 t = None
-                try:
-                    t = datetime.strptime(ts, "%d-%b-%Y %H:%M:%S").isoformat(timespec="seconds") if ts else None
-                except ValueError:
-                    t = None
+                for fmt in ("%d-%b-%Y %H:%M:%S", "%d-%b-%Y %H:%M", "%d-%b-%Y"):
+                    try:
+                        t = datetime.strptime(str(ts).strip(), fmt).isoformat(timespec="seconds")
+                        break
+                    except (TypeError, ValueError):
+                        continue
                 return {"ltp": float(row["last"]), "cp": float(row.get("previousClose") or 0) or None,
                         "chg_pct": float(row["percentChange"]) if row.get("percentChange") is not None else None,
                         "time": t, "source": "NSE"}
