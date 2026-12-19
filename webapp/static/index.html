@@ -439,16 +439,19 @@ async function drawChart(){
     const marks=[];
     for(const d of CS.d.drawings||[]){
       if(d.type==='line'){const l=ch.addLineSeries({...opt,color:d.color,lineWidth:2,lineStyle:d.style==='dashed'?2:0});l.setData(d.points.map(p=>({time:p[0],value:p[1]})));info.push(`<span class="lv2"><i style="background:${d.color}"></i>${esc(d.label)}</span>`);}
-      else if(d.type==='box'){for(const v of [d.top,d.bottom]){const l=ch.addLineSeries({...opt,color:d.color,lineWidth:2});l.setData([{time:d.from,value:v},{time:d.to,value:v}]);}
+      else if(d.type==='box'){const bx=ch.addBaselineSeries({...opt,baseValue:{type:'price',price:d.bottom},topLineColor:d.color,topFillColor1:d.color+'40',topFillColor2:d.color+'40',bottomLineColor:d.color,bottomFillColor1:'transparent',bottomFillColor2:'transparent',lineWidth:2});
+        bx.setData([{time:d.from,value:d.top},{time:d.to,value:d.top}]);const lb=ch.addLineSeries({...opt,color:d.color,lineWidth:2});lb.setData([{time:d.from,value:d.bottom},{time:d.to,value:d.bottom}]);
         info.push(`<span class="lv2"><i style="background:${d.color}"></i>${esc(d.label)} ₹${num(d.bottom)}–${num(d.top)}</span>`);}
       else if(d.type==='marker')marks.push({time:d.date,position:d.position,color:d.color,shape:d.shape,text:d.text});}
     if(marks.length)cs.setMarkers(marks.sort((a,b)=>a.time<b.time?-1:1));
   }
-  const lv=boardLevels(CS.sym)||CS.d.levels||[];
+  let lv=boardLevels(CS.sym)||CS.d.levels||[];
+  if(CS.tf==='D'){const dp=(CS.d.drawings||[]).flatMap(d=>d.type==='box'?[d.top,d.bottom]:d.type==='line'?d.points.map(p=>p[1]):[]);
+    lv=lv.filter(x=>!(String(x.label).startsWith('Resistance')||String(x.label).startsWith('Support'))||!dp.some(v=>Math.abs(v-x.price)/x.price<0.002));}
   for(const x of lv){cs.createPriceLine({price:x.price,color:x.color,lineWidth:2,lineStyle:x.style==='dashed'?2:0,axisLabelVisible:true,title:x.label});
     info.unshift(`<span class="lv2"><i style="background:${x.color}"></i>${esc(x.label)} <b>₹${num(x.price)}</b></span>`);}
   CS.n=rows.length;
-  const want={D:90,W:60,M:400,'15':100,'60':60}[CS.tf]||90;
+  const want={D:60,W:60,M:400,'15':100,'60':60}[CS.tf]||60;
   ch.timeScale().setVisibleLogicalRange({from:Math.max(0,CS.n-want),to:CS.n+3});
   ch.subscribeCrosshairMove(p=>{const b=p?.seriesData?.get(cs);if(!b){$('cohlc').textContent='';return;}
     $('cohlc').textContent=`O ${num(b.open)}  H ${num(b.high)}  L ${num(b.low)}  C ${num(b.close)}  ${pct((b.close/b.open-1)*100,2)}`;});
