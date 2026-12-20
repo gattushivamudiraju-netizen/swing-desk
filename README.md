@@ -63,6 +63,15 @@ To run a scan now: Actions -> Scanner site -> Run workflow.
 
 The full scanner guide (command line, Termux on Android, scoring rules) is in `SCANNER_GUIDE.md`.
 
+## Fundamentals and demand
+
+Each stock card and chart shows two short ratings, with the checks behind them under "Fundamentals, demand, evidence and score":
+
+* **Fundamentals** (from NSE's quarterly results and quote data, refreshed weekly): profit growth vs the same quarter a year ago (10% or more), sales growth (8% or more), a profit in each of the last 4 quarters, yearly EPS growth when 8 quarters are available, and P/E (price / last 4 quarters' EPS) no more than 1.25x the middle P/E of its industry peers on this site. Strong = 4 or more checks passed, Fair = 2-3, Weak = 0-1.
+* **Demand** (from end-of-day volume and delivery): delivery % above its usual level, delivered shares in the last 5 days vs the 20-day pace, volume vs average, up-day vs down-day volume over 20 days, and price above its 20-day average.
+
+The lists have filters: All, Strong fundamentals, Strong demand, Both. In the Patterns tab a star marks strong fundamentals. The ratings are shown but are not part of the score or the trade board rules yet.
+
 ## Charts
 
 Every stock on the site's lists has a candle chart (tap **Chart** on a card, a stock on the

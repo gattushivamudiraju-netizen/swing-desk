@@ -587,10 +587,11 @@ function detail(s){
   let h=s.patterns?.length?`<div class="sec"><h4>Chart patterns (end-of-day)</h4><ul>${s.patterns.map(p=>`<li><b>${esc(p.name)}:</b> ${esc(p.why)} ${patLine(p.key)}</li>`).join('')}</ul></div>`:'';
   h+=`<div class="sec"><h4>Confirmed (exchange disclosures)</h4>${s.confirmed?.length?`<ul>${s.confirmed.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<span class="na">None in the window'+(snap.data?.bulk_block_deals?'':' (bulk/block deal data unavailable)')+'</span>'}</div>`;
   h+=`<div class="sec"><h4>Inferred from price, volume and delivery</h4>${s.inferred?.length?esc(s.inferred.join(', ')):'<span class="na">No strong signals</span>'}</div>`;
-  if(s.unavailable?.length)h+=`<div class="sec"><h4>Data unavailable (scored 0)</h4><span class="na">${esc(s.unavailable.join(', '))}</span></div>`;
+  const unav=(s.unavailable||[]).filter(x=>!(FUND[s.symbol]?.sales_yoy!=null&&/sales|profit/i.test(x)));
+  if(unav.length)h+=`<div class="sec"><h4>Data unavailable (scored 0)</h4><span class="na">${esc(unav.join(', '))}</span></div>`;
   h+=`<div class="sec"><h4>Technicals (end-of-day)</h4>20 EMA ${num(s.ema20)} · 50 EMA ${num(s.ema50)} · 200 DMA ${num(s.sma200)} · ${esc(pct(s.ext_sma20_pct))} vs 20 DMA · vs sector ${esc(pct(s.rs_sector20))} · F&amp;O ${esc(s.fo_signal||'not F&O or OI unavailable')} · Support ${num(s.support)} · Resistance ${num(s.resistance)}</div>`;
   const w=snap.weights||{};
-  h+=`<div class="sec"><h4>Score breakdown (max reachable with available data: ${num(s.score_max,0)})</h4><div class="bars">${Object.entries(s.points||{}).filter(([k])=>w[k]).map(([k,v])=>`<div><span>${esc(k.replace('_',' '))}</span><s><i style="width:${Math.min(100,(v||0)/w[k]*100)}%"></i></s><span>${num(v,1)}/${esc(w[k])}</span></div>`).join('')}</div></div>`;
+  h+=`<div class="sec"><h4>Score breakdown (max reachable with available data: ${num(s.score_max,0)})</h4><div class="bars">${Object.entries(s.points||{}).filter(([k])=>w[k]).map(([k,v])=>`<div><span>${esc(k==='fundamentals'?'fundamentals (not scored yet)':k.replace('_',' '))}</span><s><i style="width:${Math.min(100,(v||0)/w[k]*100)}%"></i></s><span>${num(v,1)}/${esc(w[k])}</span></div>`).join('')}</div></div>`;
   return h;
 }
 function market(){
