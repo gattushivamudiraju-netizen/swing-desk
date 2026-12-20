@@ -1,5 +1,7 @@
 # Smart Money Swing Desk
 
+**Live website:** https://gattushivamudiraju-netizen.github.io/swing-desk/
+
 A phone-friendly website for an NSE swing-trading scanner. It looks for footprints of
 institutional buying (volume, delivery %, price action, bulk/block deals, F&O open interest,
 relative strength), scores stocks out of 100, and tracks the shortlist on a trade board:
