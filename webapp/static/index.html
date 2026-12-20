@@ -474,7 +474,7 @@ async function drawChart(keep){
   ch.subscribeCrosshairMove(p=>{const b=p?.seriesData?.get(cs);if(!b){$('cohlc').textContent='';return;}
     $('cohlc').textContent=`O ${num(b.open)}  H ${num(b.high)}  L ${num(b.low)}  C ${num(b.close)}  ${pct((b.close/b.open-1)*100,2)}`;});
   const pats=(CS.d.patterns||[]).map(p=>`<b>${esc(p.name)}</b>: ${esc(p.why)}`).join('<br>');
-  const src=intra?`15-minute candles from ${esc(CS.i.source)}${CS.i.sessions?', '+esc(CS.i.sessions)+' session'+(CS.i.sessions>1?'s':'')+' collected so far':''}${CS.tf==='60'?', joined into 1-hour candles':''}.`:`End-of-day candles from NSE up to ${esc(dmy(CS.d.eod_date))}${CS.tf==='D'?'':', joined into '+(CS.tf==='W'?'weekly':'monthly')+' candles'}.`;
+  const src=intra?`15-minute candles from ${esc(CS.i.source)}${CS.i.sessions?', last '+esc(CS.i.sessions)+' session'+(CS.i.sessions>1?'s':''):''}${CS.tf==='60'?', joined into 1-hour candles':''}.`:`End-of-day candles from NSE up to ${esc(dmy(CS.d.eod_date))}${CS.tf==='D'?'':', joined into '+(CS.tf==='W'?'weekly':'monthly')+' candles'}.`;
   $('cinfo').innerHTML=`<div>${info.join('')}</div>${pats&&CS.tf==='D'?`<p>${pats}</p>`:''}<p class="na">${src} Pinch or use the zoom buttons; drag to move back in time.${CS.tf!=='D'?' Pattern lines are drawn on the daily chart.':''}</p>`;
 }
 $('ctf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!CS.sym)return;CS.tf=b.dataset.tf;if(CS.d)drawChart();else tfButtons();});
