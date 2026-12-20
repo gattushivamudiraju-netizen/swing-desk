@@ -1,4 +1,4 @@
-name: Check intraday price sources
+name: Check data sources
 
 on:
   workflow_dispatch:
