@@ -41,7 +41,7 @@ h3{margin:18px 0 10px;font-size:17px}
 .co{color:var(--mute);font-size:13px}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .tag{font-size:12px;padding:2px 9px;border-radius:999px;background:#1c2740;color:#b9c5dd;white-space:nowrap}
-.tag.go{background:#22c55e26;color:#5fe08e;font-weight:600}.tag.tr{background:#1a8cff26;color:#7dbbff;font-weight:600}
+.tag.go{background:#22c55e26;color:#5fe08e;font-weight:600}.fd{margin-top:10px;display:grid;gap:6px}.fd>div{background:var(--well);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.45}.fd b.l{font-size:12px;padding:1px 8px;border-radius:999px;margin-right:6px}.l.Strong{background:#22c55e26;color:#5fe08e}.l.Fair,.l.Normal{background:#f5a52426;color:#f5c15c}.l.Weak{background:#f0525226;color:#ff8a8a}.l.na{background:#1c2740;color:#b9c5dd}.fchk{margin:4px 0 0;padding-left:18px}.fchk li.ok::marker{content:"✓ ";color:#5fe08e}.fchk li.no::marker{content:"✗ ";color:#ff8a8a}.ffilter{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.ffilter button{font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--well);color:var(--ink,#e6ecf7)}.ffilter button[aria-pressed=true]{background:#1a8cff;border-color:#1a8cff;color:#fff}.tag.tr{background:#1a8cff26;color:#7dbbff;font-weight:600}
 .tag.no{background:#f5a52422;color:#f8c062;font-weight:600}.tag.bad{background:#f0525226;color:#ff8a8a;font-weight:600}
 .tag.pat{background:transparent;border:1px solid #33415e;color:#d6def0}.tag.pat.bull{border-color:#22c55e66}.tag.pat.bear{border-color:#f0525266}
 .pgroup{margin:0 0 14px;padding:12px 14px;border:1px solid #22304d;border-radius:12px;background:#111a2e}.pgroup h3{margin:0 0 4px}.pgroup p{margin:4px 0;color:#9fb0cf;font-size:14px}.psyms{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.psyms .pchip{font-size:13px;padding:6px 9px;border-radius:8px;background:#1c2740;border:1px solid #2a3a5c;color:#d6def0;min-height:34px}
@@ -194,6 +194,7 @@ const pc=v=>v>0?'pos':v<0?'neg':'';
 const hm=iso=>iso&&iso.length>10?iso.slice(11,19):'';
 const dmy=iso=>{if(!iso)return '';const d=new Date(iso.slice(0,10)+'T00:00:00');return isNaN(d)?'':d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});};
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let FUND={},fundVer=null,FF=store.get('sm-fund-filter','all');
 let staticMode=false,pw=store.get('smpw',''),snap=null,ver=-1,live=null,status=null,view=store.get('smview','K'),timer=null,demo=false,demoPx={};
 const COST=0.001;
 
@@ -475,7 +476,7 @@ async function drawChart(keep){
     $('cohlc').textContent=`O ${num(b.open)}  H ${num(b.high)}  L ${num(b.low)}  C ${num(b.close)}  ${pct((b.close/b.open-1)*100,2)}`;});
   const pats=(CS.d.patterns||[]).map(p=>`<b>${esc(p.name)}</b>: ${esc(p.why)}`).join('<br>');
   const src=intra?`15-minute candles from ${esc(CS.i.source)}${CS.i.sessions?', last '+esc(CS.i.sessions)+' session'+(CS.i.sessions>1?'s':''):''}${CS.tf==='60'?', joined into 1-hour candles':''}.`:`End-of-day candles from NSE up to ${esc(dmy(CS.d.eod_date))}${CS.tf==='D'?'':', joined into '+(CS.tf==='W'?'weekly':'monthly')+' candles'}.`;
-  $('cinfo').innerHTML=`<div>${info.join('')}</div>${pats&&CS.tf==='D'?`<p>${pats}</p>`:''}<p class="na">${src} Pinch or use the zoom buttons; drag to move back in time.${CS.tf!=='D'?' Pattern lines are drawn on the daily chart.':''}</p>`;
+  $('cinfo').innerHTML=`<div>${info.join('')}</div><div class="fd">${fundLine(FUND[CS.sym])}${demandLine(FUND[CS.sym])}</div>${pats&&CS.tf==='D'?`<p>${pats}</p>`:''}<p class="na">${src} Pinch or use the zoom buttons; drag to move back in time.${CS.tf!=='D'?' Pattern lines are drawn on the daily chart.':''}</p>`;
 }
 $('ctf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!CS.sym)return;CS.tf=b.dataset.tf;if(CS.d)drawChart();else tfButtons();});
 $('czoom').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -534,6 +535,23 @@ function distOf(s){const q=liveOf(s),t=trigOf(s),p=q?.ltp??s.close;return t&&p?(
 function vtag(v){const m={'STRONG ACCUMULATION':'go','EARLY ACCUMULATION':'tr','DISTRIBUTION':'bad','OPERATOR TRAP':'bad'};return `<span class="tag ${m[v]||'no'}">${esc(v||'')}</span>`}
 function ring(score){const C=2*Math.PI*25,v=Math.max(0,Math.min(100,score||0)),col=v>=70?'var(--green)':v>=55?'var(--blue)':'var(--amber)';
   return `<div class="ring" title="Smart Money Score ${num(score,0)} of 100"><svg width="62" height="62" viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="25" fill="none" stroke="var(--track)" stroke-width="5"/><circle cx="31" cy="31" r="25" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(v/100*C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${num(score,0)}</b><span>Score</span></div>`}
+function lab(l){const c=['Strong','Fair','Normal','Weak'].includes(l)?l:'na';return `<b class="l ${c}">${esc(l||'–')}</b>`;}
+function crore(v){return v==null?'–':'₹'+Number(v).toLocaleString('en-IN')+' cr';}
+function fundLine(f){if(!f)return `<div>${lab('Not fetched yet')}<b>Fundamentals</b> <span class="na">arrive with the next evening scan</span></div>`;
+  const bits=[];if(f.pe)bits.push(`P/E ${num(f.pe,1)}${f.peer_pe?' vs '+num(f.peer_pe,1)+' peers':''}`);else if(f.pe_loss)bits.push('loss-making (no P/E)');
+  if(f.sales_yoy!=null)bits.push(`sales ${pct(f.sales_yoy,0)}`);if(f.profit_yoy!=null)bits.push(`profit ${pct(f.profit_yoy,0)}`);
+  return `<div>${lab(f.fund_label)}<b>Fundamentals</b>${f.fund_total?` <span class="na">${esc(f.fund_pass)}/${esc(f.fund_total)} checks</span>`:''}<br>${esc(bits.join(' · ')||'No results data')}${f.quarter?` <span class="na">(${esc(f.quarter)} quarter)</span>`:''}</div>`;}
+function demandLine(f){if(!f||!f.demand_label)return '';const bits=[];if(f.deliv_pct!=null)bits.push(`delivery ${num(f.deliv_pct,0)}%`);if(f.rvol!=null)bits.push(`volume ${num(f.rvol,1)}x average`);
+  return `<div>${lab(f.demand_label)}<b>Demand</b> <span class="na">${esc(f.demand_pass)}/${esc(f.demand_total)} checks</span><br>${esc(bits.join(' · '))}</div>`;}
+function fundDetail(f){if(!f)return '';const li=c=>`<li class="${c.ok?'ok':'no'}">${esc(c.text)}</li>`;
+  let h=`<div class="sec"><h4>Fundamentals: ${esc(f.fund_label||'–')}</h4>`;
+  if(f.fund_checks?.length)h+=`<ul class="fchk">${f.fund_checks.map(li).join('')}</ul>`;
+  const row=[];if(f.sales_cr!=null)row.push(`Revenue ${crore(f.sales_cr)}`);if(f.profit_cr!=null)row.push(`net profit ${crore(f.profit_cr)}`);if(f.eps_ttm!=null)row.push(`EPS (4 quarters) ₹${num(f.eps_ttm)}`);if(f.mcap_cr)row.push(`market value ${crore(f.mcap_cr)}`);
+  if(row.length)h+=`<p>${esc(row.join(' · '))}${f.quarter?` for the ${esc(f.quarter)} quarter (${esc(f.basis)})`:''}.</p>`;
+  if(f.peer_pe)h+=`<p class="na">Peer P/E is the middle P/E of ${esc(f.peer_n)} stocks in ${esc(f.peer_group)} on this site. Results from NSE filings, checked ${esc(dmy(f.fetched))}.</p>`;
+  h+=`</div><div class="sec"><h4>Demand: ${esc(f.demand_label||'–')}</h4>${f.demand_checks?.length?`<ul class="fchk">${f.demand_checks.map(li).join('')}</ul>`:''}<p class="na">From end-of-day volume and delivery data.</p></div>`;
+  return h;}
+function fundOK(sym){const f=FUND[sym];if(FF==='fund')return f?.fund_label==='Strong';if(FF==='demand')return f?.demand_label==='Strong';if(FF==='both')return f?.fund_label==='Strong'&&f?.demand_label==='Strong';return true;}
 function card(s){
   const q=liveOf(s),t=trigOf(s),d=distOf(s);
   let price,lab,chg;
@@ -558,9 +576,10 @@ function card(s){
 <div class="st"><span>Volume pace ${q?.pace!=null?'(today)':'(EOD RVOL)'}</span><b>${q?.pace!=null?num(q.pace,1):num(s.rvol,1)}x</b><div class="meter"><i style="width:${Math.min(100,(q?.pace??s.rvol??0)/3*100)}%;background:var(--amber)"></i></div></div>
 <div class="st"><span>Delivery (EOD)</span><b>${s.deliv_pct!=null?num(s.deliv_pct,0)+'% vs '+num(s.deliv_avg_pct,0)+'%':'<span class="na">unavailable</span>'}</b></div>
 <div class="st"><span>RSI · RS vs Nifty 20d</span><b>${num(s.rsi,0)} · ${esc(pct(s.rs20))}</b></div></div>
+<div class="fd">${fundLine(FUND[s.symbol])}${demandLine(FUND[s.symbol])}</div>
 ${plan}${s.flags?.length?`<p class="flag">Watch out: ${esc(s.flags.slice(0,3).join('; '))}</p>`:''}
 <div class="actions"><button class="btn" data-chart="${esc(s.symbol)}">Chart</button><button class="btn pri" data-buy="${esc(s.symbol)}">Practice buy</button></div>
-<details data-d="${esc(s.symbol)}"${openDetails.has(s.symbol)?' open':''}><summary>Evidence and score breakdown</summary>${detail(s)}</details></article>`;
+<details data-d="${esc(s.symbol)}"${openDetails.has(s.symbol)?' open':''}><summary>Fundamentals, demand, evidence and score</summary>${fundDetail(FUND[s.symbol])}${detail(s)}</details></article>`;
 }
 const openDetails=new Set();
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.d){d.open?openDetails.add(d.dataset.d):openDetails.delete(d.dataset.d);}},true);
@@ -598,8 +617,8 @@ function patternsView(){
   let h='';
   for(const k of order){const list=pt[k]||[],st=ps[k]||{};const s0=snap.stocks.find(x=>(x.patterns||[]).some(p=>p.key===k));const p0=s0?.patterns?.find(p=>p.key===k);
     const name=st.name||p0?.name||k,why=st.why||p0?.why||'';
-    h+=`<section class="pgroup"><h3>${esc(name)} <span class="na">· ${esc(list.length)} today</span></h3>${why?`<p>${esc(why)}</p>`:''}<p>${patLine(k)}</p>${list.length?`<div class="psyms">${list.map(x=>`<button class="pchip" data-chart="${esc(x.symbol)}"><b>${esc(x.symbol)}</b> ₹${num(x.close)} <i class="${pc(x.chg_pct)}">${esc(pct(x.chg_pct,1))}</i></button>`).join('')}</div><p class="na">Tap a stock to see its chart with the pattern drawn.</p>`:''}</section>`;}
-  h+=`<p class="intro">Past results use end-of-day prices and 0.25% costs, and don't promise future results. Today's list shows up to 40 stocks per pattern, highest score first.</p>`;
+    h+=`<section class="pgroup"><h3>${esc(name)} <span class="na">· ${esc(list.length)} today</span></h3>${why?`<p>${esc(why)}</p>`:''}<p>${patLine(k)}</p>${list.length?`<div class="psyms">${list.map(x=>`<button class="pchip" data-chart="${esc(x.symbol)}"><b>${esc(x.symbol)}${FUND[x.symbol]?.fund_label==='Strong'?' ★':''}</b> ₹${num(x.close)} <i class="${pc(x.chg_pct)}">${esc(pct(x.chg_pct,1))}</i></button>`).join('')}</div><p class="na">Tap a stock to see its chart with the pattern drawn.</p>`:''}</section>`;}
+  h+=`<p class="intro">Past results use end-of-day prices and 0.25% costs, and don't promise future results. Today's list shows up to 40 stocks per pattern, highest score first.${Object.keys(FUND).length?' ★ marks strong fundamentals.':''}</p>`;
   return h;
 }
 function alertsView(){
@@ -623,12 +642,16 @@ function render(force){
     let rows=view==='T'?snap.stocks.filter(s=>s.top).sort((a,b)=>(b.score||0)-(a.score||0)):snap.stocks.filter(s=>s.lists.includes(view));
     if(view==='B'||view==='P')rows=rows.slice().sort((a,b)=>(distOf(a)??99)-(distOf(b)??99));
     const none=view==='P'&&snap.regime!=='RISK-ON'?`The market was ${esc(snap.regime)} on ${esc(dmy(snap.eod_date))}, so the rules sit out until it is RISK-ON again. That is on purpose: in the backtest, buying in weak markets lost the most.`:'None in this scan.';
-    h=rows.length?`<div class="grid">${rows.map(card).join('')}</div>`:`<div class="note"><p>${none}</p></div>`;
+    const all=rows.length;rows=rows.filter(x=>fundOK(x.symbol));
+    const fb=[['all','All'],['fund','Strong fundamentals'],['demand','Strong demand'],['both','Both']].map(([k,t])=>`<button data-ff="${k}" aria-pressed="${FF===k}">${t}</button>`).join('');
+    const bar=Object.keys(FUND).length?`<div class="ffilter">${fb}</div>${FF!=='all'?`<p class="na">Showing ${rows.length} of ${all}.</p>`:''}`:'';
+    h=bar+(rows.length?`<div class="grid">${rows.map(card).join('')}</div>`:`<div class="note"><p>${all&&FF!=='all'?'None of these pass that filter. Tap All to see every stock.':none}</p></div>`);
   }
   $('list').innerHTML=h;
 }
 $('list').addEventListener('click',async e=>{
   const b=e.target.closest('button,a');if(!b)return;
+  if(b.dataset.ff){FF=b.dataset.ff;store.set('sm-fund-filter',FF);render(true);return;}
   if(b.dataset.buy){openBuy(b.dataset.buy);return;}
   if(b.dataset.chart){openChart(b.dataset.chart);return;}
   if(b.dataset.close!=null){const i=+b.dataset.close,p=sim.pos[i];if(p){closePos(i,p.qty,priceNow(p.sym)?.p??p.entry,'sold by you');render(true);}return;}
@@ -645,6 +668,7 @@ async function poll(){
     const r=await api('/api/live');live=r.live;status=r.status;
     if(btWasRunning&&!status.backtest_running){btAsked=false;}btWasRunning=!!status.backtest_running;
     if(status.snapshot_version!==ver){const s=await api('/api/snapshot');snap=s.snapshot;ver=s.version;}
+    if(staticMode&&fundVer!==ver+'|'+(status.notes||[]).length){try{const r=await fetch('data/fund.json?t='+Date.now(),{cache:'no-store'});if(r.ok){FUND=(await r.json()).items||{};}}catch(e){}fundVer=ver+'|'+(status.notes||[]).length;}
     simCheck();if($('modal').hidden)render();else updBuy();
   }catch(e){if(e.message!=='password')$('fresh').textContent='Connection problem – retrying';}
   const fast=live?.market_open&&document.visibilityState==='visible';

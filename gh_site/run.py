@@ -47,6 +47,10 @@ def main(argv: list[str]) -> int:
             eng.backtest_running = True
             eng._run_backtest()
 
+    if mode == "fundamentals" and eng.snapshot:
+        from smart_money.scanner import run_scan
+        eng.update_fundamentals(run_scan(eng.settings())["feat"], max_new=600)
+
     if eng.snapshot:
         yahoo = eng.price_mode() == "yahoo"
         eng._refresh_quotes(now, yahoo)          # blocking refresh for this run
@@ -167,6 +171,8 @@ def write_site(eng: Engine) -> None:
     files = {"snapshot": {"snapshot": snap, "version": status["snapshot_version"]},
              "live": {"live": live, "status": status},
              "backtest": {"backtest": eng.backtest(), "running": False}}
+    if (s_data / "fund.json").exists():
+        shutil.copy(s_data / "fund.json", data / "fund.json")
     for name, obj in files.items():
         (data / f"{name}.json").write_text(json.dumps(obj, default=str), encoding="utf-8")
     log.info("Site written: %s", ", ".join(f"{k}.json" for k in files))

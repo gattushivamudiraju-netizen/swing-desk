@@ -308,6 +308,11 @@ class Engine:
             except Exception as exc:  # noqa: BLE001
                 log.exception("charts failed")
                 self.note(f"Charts skipped: {exc}")
+            try:
+                self.update_fundamentals(res["feat"])
+            except Exception as exc:  # noqa: BLE001
+                log.exception("fundamentals failed")
+                self.note(f"Fundamentals skipped: {exc}")
             self.note(f"Scan done for {res['as_of']:%d-%b-%Y}: {len(res.get('P', []))} pullback buys, {len(res['C'])} breakouts, "
                       f"{len(res['B'])} near breakout, {len(res['A'])} with institutional disclosures")
             if prev != snap["eod_date"]:
@@ -318,6 +323,33 @@ class Engine:
         finally:
             self.busy = False
             self.phase = "Idle"
+
+    def update_fundamentals(self, feat, max_new: int = 120) -> int:
+        """P/E, results and demand for every scanned stock, written to data/fund.json."""
+        import tempfile
+        from smart_money import fundamentals as fm
+        from smart_money.charts import chart_symbols
+        from smart_money.nse import NSEClient
+        s = self.settings()
+        last_rows = feat.sort_values("date").groupby("symbol").tail(1)
+        cols = ["close", "deliv_pct", "deliv_avg_pct", "deliv_qty5", "deliv_qty20", "rvol", "updown_vol_ratio", "ema20"]
+        last = {}
+        for r in last_rows.itertuples():
+            last[r.symbol] = {c: (None if pd.isna(getattr(r, c, None)) else float(getattr(r, c)))
+                              for c in cols if hasattr(r, c)}
+        first = [x for x in chart_symbols(s.data_dir / "charts") if x in last]
+        syms = first + sorted(x for x in last if x not in set(first))
+        client = NSEClient(Path(tempfile.gettempdir()) / "nse_fund", delay=0.8, timeout=20)
+        raw = fm.fetch(syms, s.data_dir / "fundamentals", client, max_new=max_new, progress=self.note)
+        items = fm.build(raw, last)
+        out = {}
+        for sym in syms:
+            out[sym] = {**(items.get(sym) or {"fund_label": "Not fetched yet", "fund_checks": []}), **fm.demand(last[sym])}
+        eod = (self.snapshot or {}).get("eod_date")
+        (s.data_dir / "fund.json").write_text(json.dumps({"eod_date": eod, "items": out}, default=str), encoding="utf-8")
+        n_strong = sum(1 for v in out.values() if v.get("fund_label") == "Strong")
+        self.note(f"Fundamentals ready for {len(items)} of {len(out)} stocks ({n_strong} fundamentally strong)")
+        return len(items)
 
     def upstox_fallback(self, s, days: int) -> None:
         """Price history from Upstox daily candles when NSE blocks this server. No delivery data."""

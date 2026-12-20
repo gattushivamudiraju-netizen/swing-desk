@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "auto, evening or prices"
+        description: "auto, evening, prices, intraday or fundamentals"
         default: "auto"
       backtest:
         description: "Run the backtest too (yes/no)"
