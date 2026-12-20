@@ -428,7 +428,7 @@ async function drawChart(keep){
   tfButtons();const prevRange=keep&&CS.ch?CS.ch.timeScale().getVisibleLogicalRange():null;const LW=window.LightweightCharts,intra=CS.tf==='15'||CS.tf==='60';
   let rows;
   if(intra){if(CS.i===null)CS.i=await getChart(CS.sym,true)||false;
-    if(!CS.i){if(CS.ch){CS.ch.remove();CS.ch=null;}$('cohlc').textContent='';$('cinfo').innerHTML='<b>No 15-minute data for this stock yet.</b> 15-minute candles are collected for the stocks on the site\'s lists from NSE\'s minute prices (no volume), and with volume from Upstox once the token is added. They fill in after the next run.';return;}
+    if(!CS.i){if(CS.ch){CS.ch.remove();CS.ch=null;}$('cohlc').textContent='';$('cinfo').innerHTML='<b>No 15-minute data for this stock yet.</b> 15-minute and 1-hour candles come from Upstox for every stock that has a chart. A stock that joined the lists in the latest scan gets them on the next update; the daily chart works now.';return;}
     rows=aggI(CS.i.candles,+CS.tf);}
   else rows=aggD(CS.d.candles,CS.tf);
   if(CS.ch){CS.ch.remove();CS.ch=null;}

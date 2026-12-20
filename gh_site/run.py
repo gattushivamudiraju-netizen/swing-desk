@@ -94,25 +94,34 @@ def run_alerts(eng: Engine) -> None:
 
 
 def intraday_charts(eng: Engine) -> None:
-    """15-minute candles for the shortlist and the trade board (only with the Upstox token)."""
-    from smart_money.charts import build_intraday, build_intraday_nse, build_intraday_yahoo
+    """15-minute candles (1-hour is joined from them in the page) for every stock that has a chart."""
+    from smart_money.charts import build_intraday, build_intraday_nse, build_intraday_yahoo, chart_symbols
     snap = eng.snapshot or {}
-    syms = [x["symbol"] for x in snap.get("stocks", []) if x.get("lists")]
-    syms += [k for k in eng.board.get("items", {}) if k not in syms]
-    syms = syms[:80]
     d = eng.settings().data_dir
+    syms = chart_symbols(d / "charts")
+    syms += [x["symbol"] for x in snap.get("stocks", []) if x.get("lists") and x["symbol"] not in syms]
+    syms += [k for k in eng.board.get("items", {}) if k not in syms]
+    out = d / "charts_intraday"
     try:
         n, src = 0, ""
         if eng.price_mode() == "upstox":
             try:
-                n, src = build_intraday(eng.client(), syms, d / "charts_intraday"), "Upstox"
+                n, src = build_intraday(eng.client(), syms, out, cache_dir=d / "intraday_upstox"), "Upstox"
             except Exception as exc:  # noqa: BLE001
                 eng.note(f"Upstox 15-minute candles failed, trying the backups: {exc}")
-        if not n:      # backup 1: Yahoo Finance
-            n, src = build_intraday_yahoo(syms, d / "charts_intraday"), "Yahoo"
+        if n < len(syms) // 2:  # backup 1: Yahoo Finance, for what Upstox did not give
+            done = {f.stem for f in out.glob("*.json")} if n else set()
+            rest = [s for s in syms if "".join(ch for ch in s if ch.isalnum() or ch in "-_&") not in done]
+            m = build_intraday_yahoo(rest, out)
+            if m:
+                n, src = n + m, (src + " and Yahoo") if src else "Yahoo"
         if not n:      # backup 2: NSE's minute prices for the latest session (no volume)
-            n, src = build_intraday_nse(syms, d / "intraday_nse", d / "charts_intraday"), "NSE"
-        eng.note(f"15-minute chart candles updated for {n} stocks from {src}")
+            n, src = build_intraday_nse(syms, d / "intraday_nse", out), "NSE"
+        keep = {"".join(ch for ch in s if ch.isalnum() or ch in "-_&") for s in syms}
+        for f in out.glob("*.json"):
+            if f.stem not in keep:
+                f.unlink()
+        eng.note(f"15-minute chart candles updated for {n} of {len(syms)} stocks from {src}")
     except Exception as exc:  # noqa: BLE001
         log.exception("intraday charts failed")
         eng.note(f"15-minute charts skipped: {exc}")

@@ -184,38 +184,75 @@ def build_all(feat: pd.DataFrame, snap: dict, out_dir: Path, extra_symbols=()) -
     return n
 
 
-def build_intraday(client, symbols: list[str], out_dir: Path, minutes: int = 15, days: int = 7) -> int:
-    """15-minute candles from Upstox (needs the token). Times are IST clock times."""
+def build_intraday(client, symbols: list[str], out_dir: Path, minutes: int = 15, days: int = 30,
+                   cache_dir: Path | None = None) -> int:
+    """15-minute candles from Upstox (needs the token). Times are IST clock times.
+    Past sessions (about a month) are fetched once a day and kept in cache_dir; each run then
+    adds only today's candles, so every stock with a chart can have 15-minute and 1-hour views."""
     out_dir.mkdir(parents=True, exist_ok=True)
+    if cache_dir is not None:
+        cache_dir.mkdir(parents=True, exist_ok=True)
     keys = client.keys_for(symbols)
-    end, start = date.today(), date.today() - timedelta(days=days)
-    n = 0
+    today = date.today()
+    n, fails = 0, 0
     for sym, key in keys.items():
+        safe = "".join(ch for ch in sym if ch.isalnum() or ch in "-_&")
+        hist = None
+        cf = cache_dir / f"{safe}.json" if cache_dir is not None else None
+        if cf is not None and cf.exists():
+            try:
+                c = json.loads(cf.read_text())
+                if c.get("fetched_on") == str(today) and c.get("minutes") == minutes:
+                    hist = pd.DataFrame(c["rows"], columns=["ts", "open", "high", "low", "close", "volume"])
+            except Exception:  # noqa: BLE001 - a broken cache file is simply fetched again
+                hist = None
         try:
-            parts = [client.minute_candles(key, minutes, start, end - timedelta(days=1))]
+            if hist is None:
+                hist = client.minute_candles(key, minutes, today - timedelta(days=days), today - timedelta(days=1))
+                if cf is not None and hist is not None and not hist.empty:
+                    h = hist.copy()
+                    h["ts"] = pd.to_datetime(h["ts"]).astype(str)
+                    cf.write_text(json.dumps({"fetched_on": str(today), "minutes": minutes,
+                                              "rows": h[["ts", "open", "high", "low", "close", "volume"]].values.tolist()}),
+                                  encoding="utf-8")
+            parts = [hist]
             try:
                 parts.append(client.intraday_today(key, minutes))
-            except Exception:  # noqa: BLE001 - before the open there is no intraday data yet
+            except Exception:  # noqa: BLE001 - before the open, or on a holiday, there is no intraday data
                 pass
-            df = pd.concat([p for p in parts if p is not None and not p.empty], ignore_index=True)
+            parts = [p for p in parts if p is not None and not p.empty]
+            if not parts:
+                continue
+            df = pd.concat(parts, ignore_index=True)
         except Exception as exc:  # noqa: BLE001
+            fails += 1
             log.warning("intraday candles for %s failed: %s", sym, exc)
+            if fails >= 5 and n == 0:
+                raise RuntimeError(f"Upstox 15-minute candles keep failing: {exc}") from exc
             continue
-        if df.empty:
-            continue
-        ts = pd.to_datetime(df["ts"])
-        if ts.dt.tz is not None:
-            ts = ts.dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
-        df = df.assign(ts=ts).drop_duplicates("ts").sort_values("ts")
+        ts = pd.to_datetime(df["ts"], utc=True).dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
+        df = df.assign(ts=ts).drop_duplicates("ts", keep="last").sort_values("ts")
         # epoch seconds of the IST clock time, so the chart's time axis reads in IST
         epoch = ((df["ts"] - pd.Timestamp("1970-01-01")) // pd.Timedelta(seconds=1)).astype(int)
         obj = {"symbol": sym, "minutes": minutes, "source": "Upstox",
-               "candles": [[int(e), _r(r.open), _r(r.high), _r(r.low), _r(r.close), int(r.volume or 0)]
+               "sessions": int(df["ts"].dt.date.nunique()),
+               "candles": [[int(e), _r(r.open), _r(r.high), _r(r.low), _r(r.close),
+                            int(r.volume) if pd.notna(r.volume) else 0]
                            for e, r in zip(epoch, df.itertuples())]}
-        safe = "".join(ch for ch in sym if ch.isalnum() or ch in "-_&")
         (out_dir / f"{safe}.json").write_text(json.dumps(obj, separators=(",", ":")), encoding="utf-8")
         n += 1
     return n
+
+
+def chart_symbols(charts_dir: Path) -> list[str]:
+    """Symbols that have a daily chart file, so the 15-minute and 1-hour views cover the same stocks."""
+    out = []
+    for f in sorted(charts_dir.glob("*.json")):
+        try:
+            out.append(json.loads(f.read_text(encoding="utf-8")).get("symbol") or f.stem)
+        except Exception:  # noqa: BLE001
+            out.append(f.stem)
+    return out
 
 
 def _write_intraday(sym: str, df: pd.DataFrame, out_dir: Path, minutes: int, source: str) -> None:
