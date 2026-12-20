@@ -74,8 +74,4 @@ trade levels (buy above, no-chase price, stop-loss, target). Pinch or use the bu
 Tap **Lines & levels** on a chart to switch each trade level, average, volume and pattern
 on or off (everything is on at first; your choice is remembered on your phone).
 
-Time frames: daily, weekly and monthly come from NSE end-of-day data. 15-minute and 1-hour
-candles come from Upstox with volume once the `UPSTOX_ACCESS_TOKEN` secret is added. Without
-it they are built from NSE's minute-by-minute prices (no volume); NSE gives only the latest
-session, so the site saves each day and the history grows up to 10 sessions.
-Charts use TradingView Lightweight Charts (Apache 2.0, `webapp/static/vendor/`).
+Time frames: daily, weekly and monthly come from NSE end-of-day data. 15-minute candles (about the last 20 sessions, with volume) come from Upstox for every stock that has a chart, and the 1-hour chart is joined from them. If Upstox fails, Yahoo Finance and then NSE's minute prices (no volume) are the backups. Charts use TradingView Lightweight Charts (Apache 2.0, `webapp/static/vendor/`).
