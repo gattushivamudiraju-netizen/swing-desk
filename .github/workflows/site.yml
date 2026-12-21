@@ -22,15 +22,15 @@ permissions:
   contents: write    # only for the monthly keep-alive commit
   pages: write
   id-token: write
-
-concurrency:
-  group: scanner-site
-  cancel-in-progress: false
+  actions: write     # the "next" job starts the next run
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    concurrency:
+      group: scanner-site
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -78,9 +78,28 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: scanner-pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # GitHub's cron can be late or skip runs, so each run starts the next one itself:
+  # about every 5 minutes in market hours, otherwise at the next opening or evening scan.
+  next:
+    needs: [build, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: gh_site
+      - name: Wait, then start the next update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 gh_site/chain.py
