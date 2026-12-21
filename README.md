@@ -46,7 +46,7 @@ GitHub Actions (`.github/workflows/site.yml`) runs the scanner on GitHub's serve
 | 19:10 | Evening scan: NSE end-of-day data (Yahoo history if NSE blocks), scores, watchlists |
 | 09:15, then every 15 min to 15:15 | Latest prices, trade board moves and their alerts (Alerts tab, optional Telegram) |
 
-GitHub can start scheduled runs some minutes late. Prices come from Yahoo (may be delayed a few
+GitHub can start scheduled runs late or skip them, so each run also starts the next one itself (`gh_site/chain.py`): about every 5 minutes in market hours, otherwise at the next 09:12 or 19:10 IST on a weekday. Prices come from Yahoo (may be delayed a few
 minutes) until an Upstox token is added. The site is published with GitHub Pages.
 
 ## Settings (repository Settings -> Secrets and variables -> Actions)

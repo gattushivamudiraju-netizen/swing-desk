@@ -507,7 +507,7 @@ function header(){
   if(snap){const c=snap.counts,p=c.P??0;$('headline').textContent=`${p} pullback buy${p===1?'':'s'} for the next session · ${reg}`;}
   const t=L.now_ist?hm(L.now_ist):'';
   $('fresh').innerHTML=demo?`Sample data · scan of ${esc(dmy(snap?.eod_date))} · prices simulated every 3 s`:
-    `Prices: ${open?'market open':'market closed, last trade'} · ${esc(L.source||'')}${t?' · updated '+t+' IST':''}${staticMode?' · refreshes about every 15 min in market hours':''}<br>Scores: end-of-day ${snap?esc(dmy(snap.eod_date)):'–'} · ${snap?esc(snap.price_source):''}`;
+    `Prices: ${open?'market open':'market closed, last trade'} · ${esc(L.source||'')}${t?' · updated '+t+' IST':''}${staticMode?' · refreshes about every 5 min in market hours':''}<br>Scores: end-of-day ${snap?esc(dmy(snap.eod_date)):'–'} · ${snap?esc(snap.price_source):''}`;
   $('banner').innerHTML=demo?`<div class="banner"><b>Preview with sample data.</b> These are made-up stocks and simulated prices, so you can try the cards and the money simulator. Real prices need the scanner running on your phone in Termux, which opens this same page at 127.0.0.1:7860 with Yahoo prices (Upstox later).</div>`:'';
   const k=simStats(),n=L.nifty;
   $('kpis').innerHTML=`<div class="kpi"><span>Nifty 50${n?.source&&String(n.source).startsWith('end-of-day')?' (close)':open?' (live)':''}</span><b>${n?num(n.ltp):'–'}</b><small class="${pc(n?.chg_pct)}">${n?niftyChg(n):'no price yet'}</small></div>
