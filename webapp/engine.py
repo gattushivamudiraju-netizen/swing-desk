@@ -719,12 +719,40 @@ class Engine:
                             "error": None, "source": src, "ticks": ticks,
                             "tick_source": "Yahoo (may be delayed)"}
 
+    def quote_universe(self) -> list[str]:
+        """Every stock the site shows: the scan's lists first, then the trade board, then every scanned stock."""
+        out, seen = [], set()
+
+        def add(sym):
+            if sym and sym not in seen:
+                seen.add(sym)
+                out.append(sym)
+        stocks = (self.snapshot or {}).get("stocks", [])
+        for x in stocks:
+            if x.get("lists"):
+                add(x["symbol"])
+        for k in self.board.get("items", {}):
+            add(k)
+        for x in stocks:
+            add(x["symbol"])
+        for pats in ((self.snapshot or {}).get("pattern_today") or {}).values():
+            for x in pats:
+                add(x.get("symbol"))
+        f = self.settings().data_dir / "fund.json"
+        if f.exists():
+            try:
+                for k in json.loads(f.read_text(encoding="utf-8")).get("items", {}):
+                    add(k)
+            except ValueError:
+                pass
+        return out
+
     def _upstox_quotes(self, now: datetime) -> None:
         with self.quote_lock:
             qc = self.quote_cache
             from smart_money.live import default_volume_curve, minutes_since_open
             from smart_money.upstox import parse_quote
-            syms = [x["symbol"] for x in self.snapshot.get("stocks", [])][:150]
+            syms = self.quote_universe()
             avg = {x["symbol"]: x.get("avg_volume") for x in self.snapshot.get("stocks", [])}
             curve = default_volume_curve()
             try:
@@ -1041,7 +1069,7 @@ def liquid_universe_from_upstox(c, n: int = 500) -> list[str]:
 
 
 def _row(L: dict, t: datetime, prv, source: str, alerted: list) -> dict:
-    return clean({"ltp": L.get("ltp"), "chg_pct": _chg(L), "vwap": L.get("atp"), "vol": L.get("vtt"),
+    return clean({"ltp": L.get("ltp"), "chg_pct": _chg(L), "vwap": L.get("atp"), "vol": L.get("vtt"), "open": L.get("day_open"),
                   "high": L.get("day_high"), "low": L.get("day_low"), "pace": prv,
                   "time": t.isoformat(timespec="seconds") if t else None, "source": source, "alerts": alerted})
 

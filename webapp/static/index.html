@@ -405,6 +405,10 @@ async function getChart(sym,intra){
     return r.ok?await r.json():null;}catch(e){return null}}
 function aggD(c,tf){if(tf==='D')return c;const m=new Map();for(const x of c){let k;if(tf==='W'){const d=new Date(x[0]+'T00:00:00Z'),day=(d.getUTCDay()+6)%7;k=new Date(d.getTime()-day*864e5).toISOString().slice(0,10);}else k=x[0].slice(0,7)+'-01';
   const g=m.get(k);if(!g)m.set(k,[k,x[1],x[2],x[3],x[4],x[5]]);else{g[2]=Math.max(g[2],x[2]);g[3]=Math.min(g[3],x[3]);g[4]=x[4];g[5]+=x[5];}}return [...m.values()];}
+function withLive(c,sym){const q=live?.rows?.[sym];if(!q?.ltp||!q.time||!c?.length)return c;const d=q.time.slice(0,10),last=c[c.length-1];
+  if(d<last[0])return c;const o=q.open??last[4],h=Math.max(q.high??q.ltp,q.ltp),l=Math.min(q.low??q.ltp,q.ltp);
+  if(d===last[0])return c.slice(0,-1).concat([[d,last[1],Math.max(last[2],h),Math.min(last[3],l),q.ltp,Math.max(last[5],q.vol||0)]]);
+  return c.concat([[d,o,h,l,q.ltp,q.vol||0]]);}
 function aggI(c,mins){if(mins===15)return c;const m=new Map();for(const x of c){const sod=((x[0]%86400)+86400)%86400,k=x[0]-((((sod-33300)%3600)+3600)%3600);
   const g=m.get(k);if(!g)m.set(k,[k,x[1],x[2],x[3],x[4],x[5]]);else{g[2]=Math.max(g[2],x[2]);g[3]=Math.min(g[3],x[3]);g[4]=x[4];g[5]+=x[5];}}return [...m.values()];}
 async function openChart(sym){
@@ -431,7 +435,7 @@ async function drawChart(keep){
   if(intra){if(CS.i===null)CS.i=await getChart(CS.sym,true)||false;
     if(!CS.i){if(CS.ch){CS.ch.remove();CS.ch=null;}$('cohlc').textContent='';$('cinfo').innerHTML='<b>No 15-minute data for this stock yet.</b> 15-minute and 1-hour candles come from Upstox for every stock that has a chart. A stock that joined the lists in the latest scan gets them on the next update; the daily chart works now.';return;}
     rows=aggI(CS.i.candles,+CS.tf);}
-  else rows=aggD(CS.d.candles,CS.tf);
+  else rows=aggD(withLive(CS.d.candles,CS.sym),CS.tf);
   if(CS.ch){CS.ch.remove();CS.ch=null;}
   const el=$('cchart');
   const ch=LW.createChart(el,{autoSize:true,layout:{background:{type:'solid',color:'#0b1220'},textColor:'#c9d4ea',fontSize:12},
@@ -475,7 +479,7 @@ async function drawChart(keep){
   ch.subscribeCrosshairMove(p=>{const b=p?.seriesData?.get(cs);if(!b){$('cohlc').textContent='';return;}
     $('cohlc').textContent=`O ${num(b.open)}  H ${num(b.high)}  L ${num(b.low)}  C ${num(b.close)}  ${pct((b.close/b.open-1)*100,2)}`;});
   const pats=(CS.d.patterns||[]).map(p=>`<b>${esc(p.name)}</b>: ${esc(p.why)}`).join('<br>');
-  const src=intra?`15-minute candles from ${esc(CS.i.source)}${CS.i.sessions?', last '+esc(CS.i.sessions)+' session'+(CS.i.sessions>1?'s':''):''}${CS.tf==='60'?', joined into 1-hour candles':''}.`:`End-of-day candles from NSE up to ${esc(dmy(CS.d.eod_date))}${CS.tf==='D'?'':', joined into '+(CS.tf==='W'?'weekly':'monthly')+' candles'}.`;
+  const src=intra?`15-minute candles from ${esc(CS.i.source)}${CS.i.sessions?', last '+esc(CS.i.sessions)+' session'+(CS.i.sessions>1?'s':''):''}${CS.tf==='60'?', joined into 1-hour candles':''}.`:`End-of-day candles from NSE up to ${esc(dmy(CS.d.eod_date))}${(live?.rows?.[CS.sym]?.time||'').slice(0,10)>String(CS.d.eod_date||'').slice(0,10)?', plus today\'s candle from live prices':''}${CS.tf==='D'?'':', joined into '+(CS.tf==='W'?'weekly':'monthly')+' candles'}.`;
   $('cinfo').innerHTML=`<div>${info.join('')}</div><div class="fd">${fundLine(FUND[CS.sym])}${demandLine(FUND[CS.sym])}</div>${pats&&CS.tf==='D'?`<p>${pats}</p>`:''}<p class="na">${src} Pinch or use the zoom buttons; drag to move back in time.${CS.tf!=='D'?' Pattern lines are drawn on the daily chart.':''}</p>`;
 }
 $('ctf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!CS.sym)return;CS.tf=b.dataset.tf;if(CS.d)drawChart();else tfButtons();});
@@ -618,7 +622,7 @@ function patternsView(){
   let h='';
   for(const k of order){const list=pt[k]||[],st=ps[k]||{};const s0=snap.stocks.find(x=>(x.patterns||[]).some(p=>p.key===k));const p0=s0?.patterns?.find(p=>p.key===k);
     const name=st.name||p0?.name||k,why=st.why||p0?.why||'';
-    h+=`<section class="pgroup"><h3>${esc(name)} <span class="na">· ${esc(list.length)} today</span></h3>${why?`<p>${esc(why)}</p>`:''}<p>${patLine(k)}</p>${list.length?`<div class="psyms">${list.map(x=>`<button class="pchip" data-chart="${esc(x.symbol)}"><b>${esc(x.symbol)}${FUND[x.symbol]?.fund_label==='Strong'?' ★':''}</b> ₹${num(x.close)} <i class="${pc(x.chg_pct)}">${esc(pct(x.chg_pct,1))}</i></button>`).join('')}</div><p class="na">Tap a stock to see its chart with the pattern drawn.</p>`:''}</section>`;}
+    h+=`<section class="pgroup"><h3>${esc(name)} <span class="na">· ${esc(list.length)} today</span></h3>${why?`<p>${esc(why)}</p>`:''}<p>${patLine(k)}</p>${list.length?`<div class="psyms">${list.map(x=>`<button class="pchip" data-chart="${esc(x.symbol)}"><b>${esc(x.symbol)}${FUND[x.symbol]?.fund_label==='Strong'?' ★':''}</b> ₹${num(live?.rows?.[x.symbol]?.ltp??x.close)} <i class="${pc(live?.rows?.[x.symbol]?.chg_pct??x.chg_pct)}">${esc(pct(live?.rows?.[x.symbol]?.chg_pct??x.chg_pct,1))}</i></button>`).join('')}</div><p class="na">Tap a stock to see its chart with the pattern drawn.</p>`:''}</section>`;}
   h+=`<p class="intro">Past results use end-of-day prices and 0.25% costs, and don't promise future results. Today's list shows up to 40 stocks per pattern, highest score first.${Object.keys(FUND).length?' ★ marks strong fundamentals.':''}</p>`;
   return h;
 }
